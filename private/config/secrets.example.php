@@ -19,10 +19,9 @@ return [
     // Server-side Gemini API Key (never exposed in React/Vite frontend)
     'gemini_api_key' => 'REPLACE_WITH_YOUR_SERVER_SIDE_GEMINI_API_KEY',
 
-    // Exact production origins allowed to call the API (comma/array)
+    // Exact canonical production origin allowed to call the API (www.eirvanfoods.com 301-redirects to apex)
     'allowed_origins' => [
-        'https://YOUR-IONOS-DOMAIN.com',
-        'https://www.YOUR-IONOS-DOMAIN.com',
+        'https://eirvanfoods.com',
     ],
 
     // Optional trusted reverse proxy IPs if IONOS sits behind a CDN

@@ -9,6 +9,10 @@ ServerSignature Off
     RewriteCond %{HTTP:Authorization} ^(.*)
     RewriteRule .* - [e=HTTP_AUTHORIZATION:%1]
 
+    # Redirect www.eirvanfoods.com to canonical apex https://eirvanfoods.com
+    RewriteCond %{HTTP_HOST} ^www\.eirvanfoods\.com$ [NC]
+    RewriteRule ^ https://eirvanfoods.com%{REQUEST_URI} [L,R=301]
+
     # Force HTTPS in production
     RewriteCond %{HTTPS} !=on
     RewriteCond %{HTTP:X-Forwarded-Proto} !https [NC]

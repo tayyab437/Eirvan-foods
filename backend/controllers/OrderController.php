@@ -791,20 +791,22 @@ final class OrderController
 
             $unitPrice = (int) round((float) ($boxDoc['basePrice'] ?? 0)) + $fillingsTotal;
             $lineSubtotal = $unitPrice * $qty;
+            $boxName = (string) ($boxDoc['name'] ?? 'Gift Box');
+            $boxImage = (string) ($boxDoc['image'] ?? '');
             unset($boxDoc);
 
             return [
                 'lineSubtotal' => $lineSubtotal,
                 'orderItem' => [
                     'productId' => 'custom-shahi-' . $boxId,
-                    'productName' => 'Custom Shahi Mix (' . ($boxDoc['name'] ?? 'Gift Box') . ')',
+                    'productName' => 'Custom Shahi Mix (' . ($boxName !== '' ? $boxName : 'Gift Box') . ')',
                     'variantId' => RequestValidator::cleanString($rawItem['variantId'] ?? ('var-shahi-' . $boxId), 128),
                     'variantWeight' => $totalGrams . 'g Total (' . count($items) . ' Fillings) [' . implode(', ', $descParts) . ']',
                     'sku' => 'SHAHI-CUSTOM',
                     'price' => $unitPrice,
                     'quantity' => $qty,
                     'subtotal' => $lineSubtotal,
-                    'imageUrl' => (string) ($boxDoc['image'] ?? ''),
+                    'imageUrl' => $boxImage,
                 ],
             ];
         }

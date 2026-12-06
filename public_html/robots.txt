@@ -1,8 +1,12 @@
 User-agent: *
 Allow: /
+Disallow: /admin
+Disallow: /api/
+
+Sitemap: https://eirvanfoods.com/sitemap.xml
 
 # LLM Crawler and Content Discovery
 # Specification: https://llmstxt.org
 # Machine-readable product catalogue & brand guidelines:
-# https://eirvan.netlify.app/llms.txt
-# https://eirvan.netlify.app/llms-full.txt
+# https://eirvanfoods.com/llms.txt
+# https://eirvanfoods.com/llms-full.txt
