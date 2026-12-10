@@ -12,6 +12,7 @@ export interface PreviewApiDeps {
   projectId: string;
   databaseId: string;
   verifyAdminBearerToken: (authHeader?: string) => Promise<{ uid: string; email?: string }>;
+  fetchImpl?: typeof fetch;
 }
 
 const VALID_DOC_ID = /^[a-zA-Z0-9_\-]+$/;
@@ -37,6 +38,17 @@ const PUBLIC_SETTINGS_FIELDS = [
   'bankDetails',
   'announcementBarMessage',
   'announcementActive',
+] as const;
+
+const BANK_DETAIL_FIELDS = ['bankName', 'accountTitle', 'accountNumber', 'iban'] as const;
+
+const PRIVATE_SETTINGS_FIELDS = [
+  'internalNotificationEmail',
+  'internalOpsPhone',
+  'financeSettlementNotes',
+  'lowStockAlertThreshold',
+  'taxRegistrationNumber',
+  'maintenanceMode',
 ] as const;
 
 function cleanStr(val: unknown, maxLen: number): string {
@@ -127,6 +139,7 @@ function extractBearerToken(authHeader?: string): string | null {
 }
 
 export function registerPreviewApiRoutes(app: Express, deps: PreviewApiDeps): void {
+  const fetchFn = deps.fetchImpl ?? fetch;
   const baseUrl = `https://firestore.googleapis.com/v1/projects/${encodeURIComponent(
     deps.projectId
   )}/databases/${encodeURIComponent(deps.databaseId)}/documents`;
@@ -139,7 +152,7 @@ export function registerPreviewApiRoutes(app: Express, deps: PreviewApiDeps): vo
   };
 
   async function fsGet(collection: string, docId: string, token?: string | null) {
-    const resp = await fetch(`${baseUrl}/${encodeURIComponent(collection)}/${encodeURIComponent(docId)}`, {
+    const resp = await fetchFn(`${baseUrl}/${encodeURIComponent(collection)}/${encodeURIComponent(docId)}`, {
       headers: fsHeaders(token),
     });
     if (resp.status === 404) return null;
@@ -155,7 +168,7 @@ export function registerPreviewApiRoutes(app: Express, deps: PreviewApiDeps): vo
   async function fsList(collection: string, pageSize = 100, pageToken?: string | null, token?: string | null) {
     const params = new URLSearchParams({ pageSize: String(Math.max(1, Math.min(300, pageSize))) });
     if (pageToken) params.set('pageToken', pageToken);
-    const resp = await fetch(`${baseUrl}/${encodeURIComponent(collection)}?${params.toString()}`, {
+    const resp = await fetchFn(`${baseUrl}/${encodeURIComponent(collection)}?${params.toString()}`, {
       headers: fsHeaders(token),
     });
     if (!resp.ok) {
@@ -171,7 +184,7 @@ export function registerPreviewApiRoutes(app: Express, deps: PreviewApiDeps): vo
   }
 
   async function fsSet(collection: string, docId: string, data: Record<string, unknown>, token?: string | null) {
-    const resp = await fetch(`${baseUrl}/${encodeURIComponent(collection)}/${encodeURIComponent(docId)}`, {
+    const resp = await fetchFn(`${baseUrl}/${encodeURIComponent(collection)}/${encodeURIComponent(docId)}`, {
       method: 'PATCH',
       headers: fsHeaders(token, true),
       body: JSON.stringify({ fields: encodeFirestoreFields(data) }),
@@ -187,7 +200,7 @@ export function registerPreviewApiRoutes(app: Express, deps: PreviewApiDeps): vo
   }
 
   async function fsCreate(collection: string, docId: string, data: Record<string, unknown>, token?: string | null) {
-    const resp = await fetch(
+    const resp = await fetchFn(
       `${baseUrl}/${encodeURIComponent(collection)}?documentId=${encodeURIComponent(docId)}`,
       {
         method: 'POST',
@@ -209,7 +222,7 @@ export function registerPreviewApiRoutes(app: Express, deps: PreviewApiDeps): vo
     const mask = Object.keys(data)
       .map((k) => `updateMask.fieldPaths=${encodeURIComponent(k)}`)
       .join('&');
-    const resp = await fetch(
+    const resp = await fetchFn(
       `${baseUrl}/${encodeURIComponent(collection)}/${encodeURIComponent(docId)}?${mask}`,
       {
         method: 'PATCH',
@@ -228,7 +241,7 @@ export function registerPreviewApiRoutes(app: Express, deps: PreviewApiDeps): vo
   }
 
   async function fsDelete(collection: string, docId: string, token?: string | null) {
-    const resp = await fetch(`${baseUrl}/${encodeURIComponent(collection)}/${encodeURIComponent(docId)}`, {
+    const resp = await fetchFn(`${baseUrl}/${encodeURIComponent(collection)}/${encodeURIComponent(docId)}`, {
       method: 'DELETE',
       headers: fsHeaders(token),
     });
@@ -264,7 +277,13 @@ export function registerPreviewApiRoutes(app: Express, deps: PreviewApiDeps): vo
     for (const key of PUBLIC_SETTINGS_FIELDS) {
       if (key in source && (source as Record<string, any>)[key] !== undefined) {
         if (key === 'bankDetails' && (source as Record<string, any>).bankDetails && typeof (source as Record<string, any>).bankDetails === 'object') {
-          const { raastId: _omittedRaastId, ...publicBank } = (source as Record<string, any>).bankDetails;
+          const srcBank = (source as Record<string, any>).bankDetails as Record<string, unknown>;
+          const publicBank: Record<string, string> = {};
+          for (const subKey of BANK_DETAIL_FIELDS) {
+            if (subKey in srcBank && srcBank[subKey] !== undefined) {
+              publicBank[subKey] = cleanStr(srcBank[subKey], 100);
+            }
+          }
           out.bankDetails = publicBank;
         } else {
           out[key] = (source as Record<string, any>)[key];
@@ -272,6 +291,28 @@ export function registerPreviewApiRoutes(app: Express, deps: PreviewApiDeps): vo
       }
     }
     return out;
+  }
+
+  function standardizeMigratedPublicSettings(candidate: Record<string, any>): Record<string, any> {
+    const bank = candidate.bankDetails && typeof candidate.bankDetails === 'object' ? candidate.bankDetails : {};
+    const cleanBank: Record<string, string> = {
+      bankName: INITIAL_SETTINGS.bankDetails.bankName,
+      accountTitle: INITIAL_SETTINGS.bankDetails.accountTitle,
+    };
+    if ('accountNumber' in bank && bank.accountNumber !== undefined) {
+      cleanBank.accountNumber = cleanStr(bank.accountNumber, 60);
+    }
+    if ('iban' in bank && bank.iban !== undefined) {
+      cleanBank.iban = cleanStr(bank.iban, 60);
+    }
+    return filterPublicSettings({
+      ...candidate,
+      storeName: INITIAL_SETTINGS.storeName,
+      contactPhone: INITIAL_SETTINGS.contactPhone,
+      whatsappNumber: INITIAL_SETTINGS.whatsappNumber,
+      contactEmail: INITIAL_SETTINGS.contactEmail,
+      bankDetails: cleanBank,
+    }) || {};
   }
 
   // Health Check
@@ -340,15 +381,42 @@ export function registerPreviewApiRoutes(app: Express, deps: PreviewApiDeps): vo
     const admin = await requireAdmin(req, res);
     if (!admin) return;
     const input = (req.body || {}) as Record<string, any>;
+    const unknownTopLevel = Object.keys(input).filter(
+      (k) => !(PUBLIC_SETTINGS_FIELDS as readonly string[]).includes(k)
+    );
+    if (unknownTopLevel.length > 0) {
+      return res.status(422).json({
+        success: false,
+        error: `Unexpected public settings field(s): ${unknownTopLevel.join(', ')}`,
+      });
+    }
+    if (input.bankDetails && typeof input.bankDetails === 'object' && !Array.isArray(input.bankDetails)) {
+      const unknownBank = Object.keys(input.bankDetails).filter(
+        (k) => !(BANK_DETAIL_FIELDS as readonly string[]).includes(k)
+      );
+      if (unknownBank.length > 0) {
+        return res.status(422).json({
+          success: false,
+          error: `Unexpected bankDetails field(s): ${unknownBank.join(', ')}`,
+        });
+      }
+    }
+
     const patch = filterPublicSettings(input) || {};
     if (Object.keys(patch).length === 0) {
       return res.status(422).json({ success: false, error: 'No valid public settings fields supplied.' });
     }
 
     try {
-      const existing = (await fsGet('settings', 'main', admin.token)) || { ...INITIAL_SETTINGS };
-      const merged = { ...existing, ...patch };
-      await fsSet('settings', 'main', merged, admin.token);
+      let existingPublic = await fsGet('public_settings', 'main', admin.token);
+      if (!existingPublic) {
+        const legacy = await fsGet('settings', 'main', admin.token);
+        existingPublic = legacy ? filterPublicSettings(legacy) : {};
+      } else {
+        existingPublic = filterPublicSettings(existingPublic);
+      }
+      const merged = filterPublicSettings({ ...(existingPublic || {}), ...patch }) || {};
+      await fsSet('public_settings', 'main', merged, admin.token);
       return res.json({ success: true, settings: filterPublicSettings(merged, true) });
     } catch (err: any) {
       return res.status(err?.statusCode || 500).json({
@@ -411,6 +479,173 @@ export function registerPreviewApiRoutes(app: Express, deps: PreviewApiDeps): vo
       return res.status(err?.statusCode === 403 ? 403 : 500).json({
         success: false,
         error: 'Private settings collection requires IONOS PHP backend or staged rules deployment.',
+      });
+    }
+  });
+
+  app.post('/api/settings/migrate', async (req: Request, res: Response) => {
+    const admin = await requireAdmin(req, res);
+    if (!admin) return;
+    const dryRun = Boolean(req.body?.dryRun ?? false);
+    const confirm = Boolean(req.body?.confirm ?? false);
+    if (!dryRun && !confirm) {
+      return res.status(400).json({
+        success: false,
+        error: 'Explicit confirmation (confirm: true) is required to execute settings migration, or pass dryRun: true to verify first.',
+      });
+    }
+
+    try {
+      const legacyDoc = await fsGet('settings', 'main', admin.token);
+      const existingPublicDoc = await fsGet('public_settings', 'main', admin.token);
+      const existingPrivateDoc = await fsGet('private_settings', 'main', admin.token);
+
+      if (!legacyDoc) {
+        return res.json({
+          success: true,
+          dryRun,
+          legacyFound: false,
+          message: 'No legacy settings/main document exists; nothing to migrate.',
+          publicKeysCopied: [],
+          publicKeysSkippedExisting: [],
+          privateKeysCopied: [],
+          privateKeysSkippedExisting: [],
+          legacyPreservedKeysCopied: [],
+        });
+      }
+
+      const legacyPublicCandidate = standardizeMigratedPublicSettings(filterPublicSettings(legacyDoc) || {});
+      const existingPublicHadStaleBankExtra = Boolean(
+        existingPublicDoc &&
+        existingPublicDoc.bankDetails &&
+        typeof existingPublicDoc.bankDetails === 'object' &&
+        Object.keys(existingPublicDoc.bankDetails).some(
+          (k) => !(BANK_DETAIL_FIELDS as readonly string[]).includes(k)
+        )
+      );
+      const currentPublic = existingPublicDoc ? filterPublicSettings(existingPublicDoc) || {} : {};
+
+      const publicKeysCopied: string[] = [];
+      const publicKeysSkipped: string[] = [];
+      const targetPublic: Record<string, any> = { ...currentPublic };
+
+      for (const [key, value] of Object.entries(legacyPublicCandidate)) {
+        if (!(key in targetPublic)) {
+          targetPublic[key] = value;
+          publicKeysCopied.push(key);
+        } else {
+          publicKeysSkipped.push(key);
+        }
+      }
+
+      const currentPrivate: Record<string, any> = existingPrivateDoc
+        ? { ...INITIAL_PRIVATE_SETTINGS, ...existingPrivateDoc }
+        : { ...INITIAL_PRIVATE_SETTINGS };
+      const existingPreserved =
+        currentPrivate.legacyPreservedFields && typeof currentPrivate.legacyPreservedFields === 'object'
+          ? { ...(currentPrivate.legacyPreservedFields as Record<string, any>) }
+          : {};
+
+      const privateKeysCopied: string[] = [];
+      const privateKeysSkipped: string[] = [];
+      const legacyPreservedKeysCopied: string[] = [];
+      const targetPrivate: Record<string, any> = { ...currentPrivate };
+      const targetPreserved: Record<string, any> = { ...existingPreserved };
+
+      if (existingPublicHadStaleBankExtra && existingPublicDoc?.bankDetails) {
+        const existingBankExtra =
+          targetPreserved.bankDetailsExtra && typeof targetPreserved.bankDetailsExtra === 'object'
+            ? { ...targetPreserved.bankDetailsExtra }
+            : {};
+        for (const [subKey, subVal] of Object.entries(existingPublicDoc.bankDetails)) {
+          if (!(BANK_DETAIL_FIELDS as readonly string[]).includes(subKey) && !(subKey in existingBankExtra)) {
+            existingBankExtra[subKey] = subVal;
+            legacyPreservedKeysCopied.push(`bankDetailsExtra.${subKey}`);
+          }
+        }
+        if (Object.keys(existingBankExtra).length > 0) {
+          targetPreserved.bankDetailsExtra = existingBankExtra;
+        }
+      }
+
+      for (const [key, value] of Object.entries(legacyDoc)) {
+        if (key === '_docId' || key === '_updateTime') continue;
+        if (key === 'bankDetails' && value && typeof value === 'object') {
+          const extraBankKeys: Record<string, unknown> = {};
+          for (const [subKey, subVal] of Object.entries(value as Record<string, unknown>)) {
+            if (!(BANK_DETAIL_FIELDS as readonly string[]).includes(subKey)) {
+              extraBankKeys[subKey] = subVal;
+            }
+          }
+          if (Object.keys(extraBankKeys).length > 0) {
+            const existingBankExtra =
+              targetPreserved.bankDetailsExtra && typeof targetPreserved.bankDetailsExtra === 'object'
+                ? { ...targetPreserved.bankDetailsExtra }
+                : {};
+            for (const [subKey, subVal] of Object.entries(extraBankKeys)) {
+              if (!(subKey in existingBankExtra)) {
+                existingBankExtra[subKey] = subVal;
+                legacyPreservedKeysCopied.push(`bankDetailsExtra.${subKey}`);
+              } else {
+                privateKeysSkipped.push(`bankDetailsExtra.${subKey}`);
+              }
+            }
+            targetPreserved.bankDetailsExtra = existingBankExtra;
+          }
+          continue;
+        }
+        if ((PUBLIC_SETTINGS_FIELDS as readonly string[]).includes(key)) continue;
+        if ((PRIVATE_SETTINGS_FIELDS as readonly string[]).includes(key)) {
+          if (!existingPrivateDoc || !(key in existingPrivateDoc)) {
+            targetPrivate[key] = value;
+            privateKeysCopied.push(key);
+          } else {
+            privateKeysSkipped.push(key);
+          }
+        } else {
+          if (!(key in targetPreserved)) {
+            targetPreserved[key] = value;
+            legacyPreservedKeysCopied.push(key);
+          } else {
+            privateKeysSkipped.push(key);
+          }
+        }
+      }
+
+      targetPrivate.legacyPreservedFields = targetPreserved;
+
+      if (!dryRun) {
+        const now = new Date().toISOString();
+        if (!existingPublicDoc || publicKeysCopied.length > 0 || existingPublicHadStaleBankExtra) {
+          await fsSet('public_settings', 'main', filterPublicSettings(targetPublic) || {}, admin.token);
+        }
+        if (!existingPrivateDoc || privateKeysCopied.length > 0 || legacyPreservedKeysCopied.length > 0) {
+          if (!targetPrivate.migratedFromLegacyAt) {
+            targetPrivate.migratedFromLegacyAt = now;
+          }
+          targetPrivate.updatedAt = now;
+          targetPrivate.updatedByUid = admin.uid;
+          await fsSet('private_settings', 'main', targetPrivate, admin.token);
+        }
+      }
+
+      return res.json({
+        success: true,
+        dryRun,
+        legacyFound: true,
+        legacyDocumentPreserved: true,
+        publicTargetExisted: Boolean(existingPublicDoc),
+        privateTargetExisted: Boolean(existingPrivateDoc),
+        publicKeysCopied,
+        publicKeysSkippedExisting: publicKeysSkipped,
+        privateKeysCopied,
+        privateKeysSkippedExisting: privateKeysSkipped,
+        legacyPreservedKeysCopied,
+      });
+    } catch (err: any) {
+      return res.status(err?.statusCode || 500).json({
+        success: false,
+        error: err?.message || 'Settings migration failed.',
       });
     }
   });

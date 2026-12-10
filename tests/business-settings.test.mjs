@@ -14,9 +14,9 @@ test('1. INITIAL_SETTINGS reflects confirmed Eirvan Foods business & Meezan Bank
   assert.equal(INITIAL_SETTINGS.storeName, 'Eirvan Foods');
   assert.equal(INITIAL_SETTINGS.bankDetails.bankName, 'Meezan Bank');
   assert.equal(INITIAL_SETTINGS.bankDetails.accountTitle, 'Eirvan Foods');
-  assert.equal(INITIAL_SETTINGS.bankDetails.raastId, '');
+  assert.equal('raastId' in INITIAL_SETTINGS.bankDetails, false);
 
-  // Unconfirmed details preserved verbatim
+  // Approved details preserved verbatim
   assert.equal(INITIAL_SETTINGS.bankDetails.accountNumber, '02310104829101');
   assert.equal(INITIAL_SETTINGS.bankDetails.iban, 'PK45MEZN0002310104829101');
   assert.equal(INITIAL_SETTINGS.contactPhone, '+92 317 6369458');
@@ -25,26 +25,32 @@ test('1. INITIAL_SETTINGS reflects confirmed Eirvan Foods business & Meezan Bank
   assert.equal(INITIAL_SETTINGS.codEnabled, true);
 });
 
-test('2. sanitizePublicStoreSettings strips Raast ID and private/unknown fields', () => {
+test('2. sanitizePublicStoreSettings removes Raast ID, scrubs retired brand/bank titles, and drops private/unknown fields', () => {
   const dirtyPayload = {
     ...INITIAL_SETTINGS,
+    storeName: 'Zauq-e-Sehat Organics',
     bankDetails: {
-      bankName: 'Meezan Bank',
-      accountTitle: 'Eirvan Foods',
+      bankName: 'Meezan Bank Limited (Islamic Banking)',
+      accountTitle: 'Zauq-e-Sehat Organics Pvt Ltd',
       accountNumber: '02310104829101',
       iban: 'PK45MEZN0002310104829101',
       raastId: '03008472911',
     },
     ...INITIAL_PRIVATE_SETTINGS,
+    pfaId: 'PFA-LHR-9988',
     internalNotificationEmail: 'secret@example.com',
     taxRegistrationNumber: 'NTN-SECRET-999',
     serviceAccountKey: 'SHOULD_NOT_PASS',
   };
 
   const clean = sanitizePublicStoreSettings(dirtyPayload, INITIAL_SETTINGS);
-  assert.equal(clean.bankDetails.raastId, '');
+  assert.equal(clean.storeName, 'Eirvan Foods');
+  assert.equal('raastId' in clean.bankDetails, false);
   assert.equal(clean.bankDetails.bankName, 'Meezan Bank');
   assert.equal(clean.bankDetails.accountTitle, 'Eirvan Foods');
+  assert.equal(clean.bankDetails.accountNumber, '02310104829101');
+  assert.equal(clean.bankDetails.iban, 'PK45MEZN0002310104829101');
+  assert.equal('pfaId' in clean, false);
   assert.equal('internalNotificationEmail' in clean, false);
   assert.equal('taxRegistrationNumber' in clean, false);
   assert.equal('serviceAccountKey' in clean, false);

@@ -34,7 +34,22 @@ final class SettingsController
         'accountTitle',
         'accountNumber',
         'iban',
-        'raastId',
+    ];
+
+    public const AUTHORITATIVE_STORE_NAME = 'Eirvan Foods';
+    public const AUTHORITATIVE_PHONE = '+92 317 6369458';
+    public const AUTHORITATIVE_WHATSAPP = '+92 317 6369458';
+    public const AUTHORITATIVE_EMAIL = 'eirvanfoods@gmail.com';
+    public const AUTHORITATIVE_BANK_NAME = 'Meezan Bank';
+    public const AUTHORITATIVE_ACCOUNT_TITLE = 'Eirvan Foods';
+
+    private const RETIRED_PHONE_DIGITS = [
+        '924235789120',
+        '04235789120',
+        '4235789120',
+        '923008472911',
+        '03008472911',
+        '3008472911',
     ];
 
     public const PRIVATE_FIELDS = [
@@ -55,6 +70,7 @@ final class SettingsController
      * Public Storefront Settings Read:
      * Reads strictly from public_settings/main (non-destructive read-only fallback
      * to settings/main if migration hasn't run yet) and enforces strict field allowlisting.
+     * Never exposes raastId or retired legacy contact/title values.
      */
     public function getPublic(): array
     {
@@ -63,7 +79,7 @@ final class SettingsController
             $doc = $this->firestore->getDocument('settings', 'main');
         }
 
-        $filtered = is_array($doc) ? $this->filterPublicSettings($doc) : null;
+        $filtered = is_array($doc) ? $this->filterPublicSettings($doc, true) : null;
         return ['status' => 200, 'body' => ['success' => true, 'settings' => $filtered]];
     }
 
@@ -283,8 +299,14 @@ final class SettingsController
         $cleanLegacy = $legacyDoc;
         unset($cleanLegacy['_docId'], $cleanLegacy['_updateTime']);
 
-        // Prepare sanitized public projection from legacy doc
-        $legacyPublicCandidate = $this->filterPublicSettings($cleanLegacy);
+        // Prepare sanitized & standardized public projection from legacy doc
+        $legacyPublicCandidate = $this->standardizeMigratedPublicSettings(
+            $this->filterPublicSettings($cleanLegacy)
+        );
+        $existingPublicHadStaleBankExtra = is_array($existingPublicDoc)
+            && is_array($existingPublicDoc['bankDetails'] ?? null)
+            && !empty(array_diff(array_keys($existingPublicDoc['bankDetails']), self::BANK_DETAIL_FIELDS));
+
         $currentPublic = is_array($existingPublicDoc) ? $this->filterPublicSettings($existingPublicDoc) : [];
 
         $publicKeysCopied = [];
@@ -313,6 +335,25 @@ final class SettingsController
         $legacyPreservedKeysCopied = [];
         $targetPrivate = $currentPrivate;
         $targetPreserved = $existingPreserved;
+
+        // If an older public_settings/main contained stale non-allowlisted bank subkeys (such as raastId),
+        // preserve them privately before removing them from public_settings/main.
+        if ($existingPublicHadStaleBankExtra && is_array($existingPublicDoc['bankDetails'] ?? null)) {
+            $existingBankExtra = is_array($targetPreserved['bankDetailsExtra'] ?? null)
+                ? $targetPreserved['bankDetailsExtra']
+                : [];
+            foreach ($existingPublicDoc['bankDetails'] as $subKey => $subVal) {
+                if (!in_array((string) $subKey, self::BANK_DETAIL_FIELDS, true)) {
+                    if (!array_key_exists((string) $subKey, $existingBankExtra)) {
+                        $existingBankExtra[(string) $subKey] = $subVal;
+                        $legacyPreservedKeysCopied[] = 'bankDetailsExtra.' . (string) $subKey;
+                    }
+                }
+            }
+            if (!empty($existingBankExtra)) {
+                $targetPreserved['bankDetailsExtra'] = $existingBankExtra;
+            }
+        }
 
         foreach ($cleanLegacy as $key => $value) {
             if ($key === 'bankDetails' && is_array($value)) {
@@ -362,8 +403,8 @@ final class SettingsController
 
         if (!$dryRun) {
             $now = gmdate('c');
-            if (!is_array($existingPublicDoc) || !empty($publicKeysCopied)) {
-                $this->firestore->setDocument('public_settings', 'main', $targetPublic);
+            if (!is_array($existingPublicDoc) || !empty($publicKeysCopied) || $existingPublicHadStaleBankExtra) {
+                $this->firestore->setDocument('public_settings', 'main', $this->filterPublicSettings($targetPublic));
             }
 
             if (!is_array($existingPrivateDoc) || !empty($privateKeysCopied) || !empty($legacyPreservedKeysCopied)) {
@@ -436,8 +477,10 @@ final class SettingsController
 
     /**
      * Strictly filter any document down to public storefront fields + allowlisted bankDetails.
+     * Never exposes raastId, private settings, PFA IDs, or credentials.
+     * Optionally scrubs retired legacy contact/brand strings when serving public reads.
      */
-    private function filterPublicSettings(array $doc): array
+    private function filterPublicSettings(array $doc, bool $scrubRetiredLegacy = false): array
     {
         $filtered = [];
         foreach (self::PUBLIC_FIELDS as $field) {
@@ -454,12 +497,82 @@ final class SettingsController
                         $filteredBank[$subKey] = RequestValidator::cleanString((string) $doc['bankDetails'][$subKey], 100);
                     }
                 }
+                if ($scrubRetiredLegacy) {
+                    $bankName = trim((string) ($filteredBank['bankName'] ?? ''));
+                    if ($bankName === '' || stripos($bankName, 'Meezan Bank Limited') !== false) {
+                        $filteredBank['bankName'] = self::AUTHORITATIVE_BANK_NAME;
+                    }
+                    $accountTitle = trim((string) ($filteredBank['accountTitle'] ?? ''));
+                    if ($accountTitle === '' || preg_match('/zauq[\s\-]*e[\s\-]*sehat/i', $accountTitle) === 1) {
+                        $filteredBank['accountTitle'] = self::AUTHORITATIVE_ACCOUNT_TITLE;
+                    }
+                }
                 $filtered['bankDetails'] = $filteredBank;
                 continue;
             }
-            $filtered[$field] = $doc[$field];
+            $val = $doc[$field];
+            if ($scrubRetiredLegacy) {
+                if ($field === 'storeName') {
+                    $str = RequestValidator::cleanString((string) $val, 100);
+                    $val = ($str === '' || preg_match('/zauq[\s\-]*e[\s\-]*sehat/i', $str) === 1)
+                        ? self::AUTHORITATIVE_STORE_NAME
+                        : $str;
+                } elseif ($field === 'contactPhone') {
+                    $val = $this->scrubRetiredPhone((string) $val, self::AUTHORITATIVE_PHONE);
+                } elseif ($field === 'whatsappNumber') {
+                    $val = $this->scrubRetiredPhone((string) $val, self::AUTHORITATIVE_WHATSAPP);
+                } elseif ($field === 'contactEmail') {
+                    $email = RequestValidator::cleanString((string) $val, 100);
+                    $lower = strtolower($email);
+                    $val = ($email === '' || str_ends_with($lower, '@zauqesehat.pk') || !filter_var($email, FILTER_VALIDATE_EMAIL))
+                        ? self::AUTHORITATIVE_EMAIL
+                        : $email;
+                }
+            }
+            $filtered[$field] = $val;
         }
         return $filtered;
+    }
+
+    private function scrubRetiredPhone(string $raw, string $fallback): string
+    {
+        $trimmed = RequestValidator::cleanString($raw, 30);
+        if ($trimmed === '') {
+            return $fallback;
+        }
+        $digits = preg_replace('/\D+/', '', $trimmed) ?? '';
+        if (in_array($digits, self::RETIRED_PHONE_DIGITS, true)) {
+            return $fallback;
+        }
+        return $trimmed;
+    }
+
+    /**
+     * Ensures newly migrated public settings use authoritative Eirvan Foods contact,
+     * store name, bank name, and account title while preserving accountNumber & IBAN verbatim.
+     */
+    private function standardizeMigratedPublicSettings(array $candidate): array
+    {
+        $standardized = $candidate;
+        $standardized['storeName'] = self::AUTHORITATIVE_STORE_NAME;
+        $standardized['contactPhone'] = self::AUTHORITATIVE_PHONE;
+        $standardized['whatsappNumber'] = self::AUTHORITATIVE_WHATSAPP;
+        $standardized['contactEmail'] = self::AUTHORITATIVE_EMAIL;
+
+        $bank = is_array($standardized['bankDetails'] ?? null) ? $standardized['bankDetails'] : [];
+        $cleanBank = [
+            'bankName' => self::AUTHORITATIVE_BANK_NAME,
+            'accountTitle' => self::AUTHORITATIVE_ACCOUNT_TITLE,
+        ];
+        if (array_key_exists('accountNumber', $bank)) {
+            $cleanBank['accountNumber'] = RequestValidator::cleanString((string) $bank['accountNumber'], 60);
+        }
+        if (array_key_exists('iban', $bank)) {
+            $cleanBank['iban'] = RequestValidator::cleanString((string) $bank['iban'], 60);
+        }
+        $standardized['bankDetails'] = $cleanBank;
+
+        return $this->filterPublicSettings($standardized);
     }
 
     private function validatePublicPatch(array $input): ?string
@@ -569,7 +682,6 @@ final class SettingsController
                 'accountTitle' => 100,
                 'accountNumber' => 60,
                 'iban' => 60,
-                'raastId' => 60,
             ];
             $nextBank = [];
             foreach (self::BANK_DETAIL_FIELDS as $subKey) {

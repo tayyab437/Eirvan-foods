@@ -245,7 +245,6 @@ export const INITIAL_SETTINGS: StoreSettings = {
     accountTitle: 'Eirvan Foods',
     accountNumber: '02310104829101',
     iban: 'PK45MEZN0002310104829101',
-    raastId: '',
   },
   announcementBarMessage: '🚚 Nationwide Delivery Across Pakistan • FREE Shipping on Orders Over Rs. 3,500 • Fresh 2026 Winter Harvest',
   announcementActive: true,

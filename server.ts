@@ -334,7 +334,7 @@ Address specific concerns such as gestational diabetes, hypertension, PCOS, athl
 You provide rapid, crisp, direct answers regarding:
 - Delivery times: Lahore & Islamabad 24-48 hours; Karachi, Peshawar, Quetta, Multan, Faisalabad 2-4 business days.
 - Shipping fees: Flat PKR 250 nationwide; FREE shipping on orders above PKR 3,500.
-- Payment methods: Cash on Delivery (COD) nationwide, Direct Bank Transfer (Meezan Bank, HBL, Bank Alfalah), and Raast ID.
+- Payment methods: Cash on Delivery (COD) nationwide, Direct Bank Transfer (Meezan Bank), and Instant Mobile Banking / IBAN Transfer.
 - Gift box packaging: Velvet boxes with custom calligraphy cards and satin ribbons.
 - Freshness guarantee: Vacuum-sealed food-grade jars with moisture-absorbers.
 Keep answers under 3 concise sentences with clear bullet points when needed.`,

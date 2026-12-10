@@ -233,7 +233,6 @@ export interface PublicStoreSettings {
     accountTitle: string;
     accountNumber: string;
     iban: string;
-    raastId?: string;
   };
   announcementBarMessage: string;
   announcementActive: boolean;

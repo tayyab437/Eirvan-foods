@@ -139,6 +139,24 @@ export function getStoreContactInfo(
   };
 }
 
+function normalizeStoreBrand(raw: unknown, fallback: string): string {
+  if (typeof raw !== 'string') return fallback;
+  const trimmed = raw.trim();
+  if (!trimmed || /zauq[\s\-]*e[\s\-]*sehat/i.test(trimmed)) {
+    return fallback;
+  }
+  return trimmed;
+}
+
+function normalizeBankName(raw: unknown, fallback: string): string {
+  if (typeof raw !== 'string') return fallback;
+  const trimmed = raw.trim();
+  if (!trimmed || /meezan\s+bank\s+limited/i.test(trimmed)) {
+    return fallback;
+  }
+  return trimmed;
+}
+
 export function sanitizePublicStoreSettings(
   raw: Record<string, unknown> | null | undefined,
   base: StoreSettings
@@ -146,17 +164,21 @@ export function sanitizePublicStoreSettings(
   const fallbackPhone = formatContactPhone(base.contactPhone, AUTHORITATIVE_CONTACT.phone);
   const fallbackWhatsapp = formatContactPhone(base.whatsappNumber, AUTHORITATIVE_CONTACT.whatsapp);
   const fallbackEmail = normalizeContactEmail(base.contactEmail, AUTHORITATIVE_CONTACT.email);
+  const baseBank = {
+    bankName: normalizeBankName(base.bankDetails.bankName, 'Meezan Bank'),
+    accountTitle: normalizeStoreBrand(base.bankDetails.accountTitle, 'Eirvan Foods'),
+    accountNumber: base.bankDetails.accountNumber,
+    iban: base.bankDetails.iban,
+  };
 
   if (!raw || typeof raw !== 'object') {
     return {
       ...base,
+      storeName: normalizeStoreBrand(base.storeName, 'Eirvan Foods'),
       contactPhone: fallbackPhone,
       whatsappNumber: fallbackWhatsapp,
       contactEmail: fallbackEmail,
-      bankDetails: {
-        ...base.bankDetails,
-        raastId: '',
-      },
+      bankDetails: baseBank,
     };
   }
 
@@ -166,10 +188,7 @@ export function sanitizePublicStoreSettings(
       : undefined;
 
   return {
-    storeName:
-      typeof raw.storeName === 'string' && raw.storeName.trim()
-        ? raw.storeName
-        : base.storeName,
+    storeName: normalizeStoreBrand(raw.storeName, normalizeStoreBrand(base.storeName, 'Eirvan Foods')),
     tagline:
       typeof raw.tagline === 'string' && raw.tagline.trim()
         ? raw.tagline
@@ -196,24 +215,16 @@ export function sanitizePublicStoreSettings(
         ? raw.announcementActive
         : base.announcementActive,
     bankDetails: {
-      bankName:
-        rawBank && typeof rawBank.bankName === 'string' && rawBank.bankName.trim()
-          ? rawBank.bankName
-          : base.bankDetails.bankName,
-      accountTitle:
-        rawBank && typeof rawBank.accountTitle === 'string' && rawBank.accountTitle.trim()
-          ? rawBank.accountTitle
-          : base.bankDetails.accountTitle,
+      bankName: normalizeBankName(rawBank?.bankName, baseBank.bankName),
+      accountTitle: normalizeStoreBrand(rawBank?.accountTitle, baseBank.accountTitle),
       accountNumber:
         rawBank && typeof rawBank.accountNumber === 'string' && rawBank.accountNumber.trim()
           ? rawBank.accountNumber
-          : base.bankDetails.accountNumber,
+          : baseBank.accountNumber,
       iban:
         rawBank && typeof rawBank.iban === 'string' && rawBank.iban.trim()
           ? rawBank.iban
-          : base.bankDetails.iban,
-      // Raast ID must never be surfaced in public storefront displays
-      raastId: '',
+          : baseBank.iban,
     },
   };
 }

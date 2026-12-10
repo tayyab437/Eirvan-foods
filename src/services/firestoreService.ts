@@ -89,7 +89,6 @@ export const db_initPublicSync = async (
                   accountTitle: String(rawBank.accountTitle ?? ''),
                   accountNumber: String(rawBank.accountNumber ?? ''),
                   iban: String(rawBank.iban ?? ''),
-                  raastId: '',
                 },
               }
             : {}),

@@ -60,12 +60,12 @@ service cloud.firestore {
 
     function isValidBankDetails(bd) {
       return bd is map
-        && bd.keys().hasOnly(['bankName', 'accountTitle', 'accountNumber', 'iban', 'raastId'])
+        && bd.keys().hasOnly(['bankName', 'accountTitle', 'accountNumber', 'iban'])
+        && !('raastId' in bd)
         && (!('bankName' in bd) || (bd.bankName is string && bd.bankName.size() <= 100))
         && (!('accountTitle' in bd) || (bd.accountTitle is string && bd.accountTitle.size() <= 100))
         && (!('accountNumber' in bd) || (bd.accountNumber is string && bd.accountNumber.size() <= 60))
-        && (!('iban' in bd) || (bd.iban is string && bd.iban.size() <= 60))
-        && (!('raastId' in bd) || (bd.raastId is string && bd.raastId.size() <= 60));
+        && (!('iban' in bd) || (bd.iban is string && bd.iban.size() <= 60));
     }
 
     function isValidPublicSettings(data) {

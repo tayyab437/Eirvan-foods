@@ -390,7 +390,7 @@
         },
         "bankDetails": {
           "type": "object",
-          "description": "Customer-facing merchant bank transfer and Raast deposit details"
+          "description": "Customer-facing merchant bank transfer and IBAN deposit details (no Raast ID)"
         },
         "announcementBarMessage": {
           "type": "string",
