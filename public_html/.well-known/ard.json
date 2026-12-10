@@ -4,8 +4,8 @@
   "description": "Pakistan's premier single-origin dry fruits and superfoods store.",
   "contact_email": "eirvanfoods@gmail.com",
   "ai_resources": {
-    "llms_txt": "https://eirvanfoods.com/llms.txt",
-    "llms_full_txt": "https://eirvanfoods.com/llms-full.txt"
+    "llms_txt": "https://www.eirvanfoods.com/llms.txt",
+    "llms_full_txt": "https://www.eirvanfoods.com/llms-full.txt"
   },
   "capabilities": [
     "e-commerce",

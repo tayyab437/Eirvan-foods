@@ -116,7 +116,7 @@ final class GoogleJwtService
         $response = curl_exec($ch);
         $httpCode = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE);
         $curlErr = curl_error($ch);
-        curl_close($ch);
+        unset($ch);
 
         if ($response === false || $httpCode >= 400) {
             $this->logger->error('google_oauth_token_failed', [

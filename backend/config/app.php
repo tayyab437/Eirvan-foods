@@ -81,11 +81,20 @@ if ($appEnv === 'staging') {
     }
 }
 
+$defaultPublicHtmlDir = dirname(__DIR__, 2) . '/public_html';
+$publicHtmlDir = $readEnvVar('EIRVAN_PUBLIC_HTML_DIR') ?: $defaultPublicHtmlDir;
+
+if (!is_dir($publicHtmlDir) && is_dir(__DIR__ . '/../../public_html')) {
+    $publicHtmlDir = realpath(__DIR__ . '/../../public_html') ?: $defaultPublicHtmlDir;
+}
+
 return [
     'env' => $appEnv !== '' ? $appEnv : 'production',
     'debug' => (bool) ($secrets['app_debug'] ?? false),
     'timezone' => 'Asia/Karachi',
     'private_dir' => rtrim($privateDir, '/'),
+    'public_html_dir' => rtrim($publicHtmlDir, '/'),
+    'uploads_dir' => rtrim($publicHtmlDir, '/') . '/uploads/products',
     'logs_dir' => rtrim($privateDir, '/') . '/logs',
     'cache_dir' => rtrim($privateDir, '/') . '/cache',
     'service_account_path' => (string) (

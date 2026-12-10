@@ -1,11 +1,13 @@
 import React, { useState } from 'react';
 import { ZoomIn } from 'lucide-react';
+import { LOCAL_FALLBACK_IMAGES, handleImageError } from '../utils/imageFallback';
 
 interface ImageMagnifierProps {
   src: string;
   alt: string;
   className?: string;
   zoomLevel?: number;
+  fallbackSrc?: string;
 }
 
 export const ImageMagnifier: React.FC<ImageMagnifierProps> = ({
@@ -13,6 +15,7 @@ export const ImageMagnifier: React.FC<ImageMagnifierProps> = ({
   alt,
   className = '',
   zoomLevel = 2.4,
+  fallbackSrc = LOCAL_FALLBACK_IMAGES.mixed,
 }) => {
   const [zoomPos, setZoomPos] = useState({ x: 50, y: 50 });
   const [isHovered, setIsHovered] = useState(false);
@@ -32,8 +35,9 @@ export const ImageMagnifier: React.FC<ImageMagnifierProps> = ({
       className={`relative overflow-hidden cursor-crosshair select-none ${className}`}
     >
       <img
-        src={src}
+        src={src || fallbackSrc}
         alt={alt}
+        onError={(e) => handleImageError(e, fallbackSrc)}
         className="w-full h-full object-cover transition-transform duration-100 ease-out"
         style={
           isHovered
@@ -45,13 +49,12 @@ export const ImageMagnifier: React.FC<ImageMagnifierProps> = ({
         }
       />
 
-      {/* Magnifier lens indicator badge */}
       <div
-        className={`absolute bottom-3 right-3 bg-[#244C37]/85 backdrop-blur-md text-[#F7F4EC] text-[10px] font-mono px-2.5 py-1 rounded-full pointer-events-none transition-all flex items-center space-x-1 shadow-md ${
-          isHovered ? 'opacity-100 scale-105' : 'opacity-75'
+        className={`hidden sm:flex absolute bottom-3 right-3 bg-[#0F354D]/90 backdrop-blur-md text-[#FAF7F1] text-[10px] font-mono px-2.5 py-1 rounded-lg pointer-events-none transition-all items-center space-x-1 shadow-xs ${
+          isHovered ? 'opacity-100' : 'opacity-80'
         }`}
       >
-        <ZoomIn className="w-3 h-3 text-[#B69A62]" />
+        <ZoomIn className="w-3 h-3 text-[#B5843A]" />
         <span>{isHovered ? `${zoomLevel}x Zoom` : 'Hover to Zoom'}</span>
       </div>
     </div>

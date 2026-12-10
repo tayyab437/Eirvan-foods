@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { usePWAInstall } from '../hooks/usePWAInstall';
 import { Download, X } from 'lucide-react';
 
@@ -6,17 +6,27 @@ export const PWAInstallButton: React.FC = () => {
   const { isInstallable, isInstalled, isIOS, install } = usePWAInstall();
   const [showIOSGuide, setShowIOSGuide] = useState(false);
 
-  // If already running as an installed PWA, hide the button
+  useEffect(() => {
+    if (!showIOSGuide) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setShowIOSGuide(false);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [showIOSGuide]);
+
   if (isInstalled) {
     return null;
   }
 
-  // Chromium / Android / Desktop flow
   if (isInstallable) {
     return (
       <button
+        type="button"
         onClick={install}
-        className="flex items-center space-x-2 bg-[#4E9B36] hover:bg-[#344B36] text-white px-3.5 py-1.5 rounded-full text-xs font-bold transition-all shadow-xs cursor-pointer group"
+        className="flex items-center space-x-2 bg-[#478A33] hover:bg-[#366C26] text-white px-3.5 py-2 rounded-xl text-xs font-bold transition-all shadow-xs cursor-pointer group"
       >
         <Download className="w-3.5 h-3.5 group-hover:translate-y-0.5 transition-transform" />
         <span>Install App</span>
@@ -24,52 +34,80 @@ export const PWAInstallButton: React.FC = () => {
     );
   }
 
-  // iOS Safari flow (beforeinstallprompt is not supported by WebKit)
   if (isIOS) {
     return (
       <>
         <button
+          type="button"
           onClick={() => setShowIOSGuide(true)}
-          className="flex items-center space-x-2 border border-[#4E9B36] text-[#4E9B36] hover:bg-[#4E9B36]/5 px-3.5 py-1.5 rounded-full text-xs font-bold transition-all cursor-pointer"
+          className="flex items-center space-x-2 border border-[#478A33] text-[#478A33] hover:bg-[#478A33]/5 px-3.5 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer"
         >
           <Download className="w-3.5 h-3.5" />
           <span>Add to Home Screen</span>
         </button>
 
         {showIOSGuide && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4">
-            <div className="w-full max-w-sm rounded-2xl bg-[#FBF9F4] p-6 shadow-2xl border border-[#0A3D62]/10 relative animate-in fade-in zoom-in-95 duration-200">
-              <button 
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="pwa-ios-title"
+            onClick={(e) => {
+              if (e.target === e.currentTarget) setShowIOSGuide(false);
+            }}
+            className="fixed inset-0 z-50 flex items-center justify-center bg-[#0A2536]/65 backdrop-blur-xs p-4"
+          >
+            <div className="w-full max-w-sm rounded-2xl bg-[#FAF7F1] p-6 shadow-2xl border border-[#E3DBCD] relative">
+              <button
+                type="button"
                 onClick={() => setShowIOSGuide(false)}
-                className="absolute top-4 right-4 text-gray-400 hover:text-gray-600"
+                aria-label="Close installation guide"
+                className="absolute top-4 right-4 text-[#526372] hover:text-[#15222E] cursor-pointer"
               >
                 <X className="w-5 h-5" />
               </button>
-              
+
               <div className="flex flex-col items-center text-center space-y-4 pt-2">
-                <div className="w-16 h-16 rounded-2xl bg-white p-2 shadow-md border border-[#0A3D62]/5 mb-2">
-                  <img src="/pwa-192x192.png" alt="Eirvan Foods" className="w-full h-full object-contain rounded-lg" />
+                <div className="w-16 h-16 rounded-2xl bg-white p-2 shadow-sm border border-[#E3DBCD] mb-1">
+                  <img
+                    src="/pwa-192x192.png"
+                    alt="Eirvan Foods"
+                    className="w-full h-full object-contain rounded-lg"
+                  />
                 </div>
-                
-                <h3 className="text-lg font-serif font-bold text-[#0A3D62]">Install on iPhone / iPad</h3>
-                <p className="text-sm text-[#15222E]/80 leading-relaxed">
-                  To install Eirvan Foods as an app for easy access to your favorite dry fruits:
+
+                <h3
+                  id="pwa-ios-title"
+                  className="text-lg font-serif font-bold text-[#0F354D]"
+                >
+                  Install on iPhone / iPad
+                </h3>
+                <p className="text-sm text-[#526372] leading-relaxed">
+                  To install Eirvan Foods as an app for quick access to your pantry harvests:
                 </p>
-                
+
                 <div className="w-full space-y-3 text-left">
-                  <div className="flex items-start space-x-3 bg-white p-3 rounded-xl border border-[#0A3D62]/5">
-                    <span className="flex-shrink-0 w-6 h-6 rounded-full bg-[#0A3D62] text-white flex items-center justify-center text-xs font-bold">1</span>
-                    <p className="text-xs text-[#15222E]">Tap the <strong className="font-bold">Share</strong> button in the bottom Safari toolbar.</p>
+                  <div className="flex items-start space-x-3 bg-white p-3 rounded-xl border border-[#E3DBCD]">
+                    <span className="shrink-0 w-6 h-6 rounded-md bg-[#0F354D] text-white flex items-center justify-center text-xs font-bold">
+                      1
+                    </span>
+                    <p className="text-xs text-[#15222E]">
+                      Tap the <strong className="font-bold">Share</strong> button in the bottom Safari toolbar.
+                    </p>
                   </div>
-                  <div className="flex items-start space-x-3 bg-white p-3 rounded-xl border border-[#0A3D62]/5">
-                    <span className="flex-shrink-0 w-6 h-6 rounded-full bg-[#0A3D62] text-white flex items-center justify-center text-xs font-bold">2</span>
-                    <p className="text-xs text-[#15222E]">Scroll down and tap <strong className="font-bold">Add to Home Screen</strong>.</p>
+                  <div className="flex items-start space-x-3 bg-white p-3 rounded-xl border border-[#E3DBCD]">
+                    <span className="shrink-0 w-6 h-6 rounded-md bg-[#0F354D] text-white flex items-center justify-center text-xs font-bold">
+                      2
+                    </span>
+                    <p className="text-xs text-[#15222E]">
+                      Scroll down and tap <strong className="font-bold">Add to Home Screen</strong>.
+                    </p>
                   </div>
                 </div>
 
                 <button
+                  type="button"
                   onClick={() => setShowIOSGuide(false)}
-                  className="mt-4 w-full rounded-xl bg-[#0A3D62] py-3 text-sm font-bold text-white shadow-md hover:bg-[#072B47] transition-all"
+                  className="mt-4 w-full rounded-xl bg-[#0F354D] py-3 text-sm font-bold text-white shadow-sm hover:bg-[#0A2536] transition-all cursor-pointer"
                 >
                   Got it
                 </button>

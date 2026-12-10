@@ -80,6 +80,11 @@ final class FirebaseAuthVerifier
             throw new RuntimeException('Signing certificate not found.');
         }
 
+        if (!extension_loaded('openssl')) {
+            $this->logger->error('missing_php_extension', ['extension' => 'openssl']);
+            throw new RuntimeException('Server OpenSSL extension is unavailable.');
+        }
+
         $pubKey = openssl_pkey_get_public((string) $certs[$kid]);
         if ($pubKey === false) {
             throw new RuntimeException('Unable to parse Google X.509 certificate.');
@@ -110,6 +115,11 @@ final class FirebaseAuthVerifier
             }
         }
 
+        if (!extension_loaded('curl')) {
+            $this->logger->error('missing_php_extension', ['extension' => 'curl']);
+            throw new RuntimeException('Server cURL extension is unavailable.');
+        }
+
         $responseHeaders = [];
         $ch = curl_init(self::CERTS_URL);
         curl_setopt_array($ch, [
@@ -130,7 +140,7 @@ final class FirebaseAuthVerifier
 
         $raw = curl_exec($ch);
         $status = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE);
-        curl_close($ch);
+        unset($ch);
 
         if ($raw === false || $status >= 400) {
             $this->logger->error('firebase_certs_fetch_failed', ['status' => $status]);

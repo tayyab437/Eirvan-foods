@@ -567,6 +567,11 @@ final class FirestoreService
         int $transientAttempt = 0,
         bool $allowNetworkRetry = false
     ): array {
+        if (!extension_loaded('curl')) {
+            $this->logger->error('missing_php_extension', ['extension' => 'curl']);
+            throw new RuntimeException('Server cURL extension is unavailable.');
+        }
+
         $maxTransientRetries = 2;
         $isIdempotent = strtoupper($method) === 'GET' || $allowNetworkRetry;
         $token = $this->jwtService->getAccessToken($retriedAuth);
@@ -598,7 +603,7 @@ final class FirestoreService
         $raw = curl_exec($ch);
         $status = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE);
         $curlError = curl_error($ch);
-        curl_close($ch);
+        unset($ch);
 
         if ($raw === false) {
             if ($isIdempotent && $transientAttempt < $maxTransientRetries) {

@@ -1,3 +1,4 @@
+import React from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   ArrowRight,
@@ -5,62 +6,61 @@ import {
   PackageCheck,
   Truck,
   HeartHandshake,
-  Sparkles,
 } from 'lucide-react';
+import { LOCAL_FALLBACK_IMAGES, handleImageError } from '../utils/imageFallback';
 
 export const HeroSection: React.FC = () => {
   const navigate = useNavigate();
 
-  const handleShopNow = () => {
-    navigate('/shop');
-    window.scrollTo({ top: 400, behavior: 'smooth' });
-  };
-
-  const handleStory = () => {
-    navigate('/blog');
-    window.scrollTo({ top: 0, behavior: 'smooth' });
-  };
-
   return (
-    <div className="relative overflow-hidden bg-[#FBF9F4] border-b border-[#0A3D62]/10 w-full max-w-full">
+    <section className="relative overflow-hidden bg-[#FAF7F1] border-b border-[#E3DBCD] w-full max-w-full">
       {/* Editorial Hero Layout */}
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12 sm:py-16 lg:py-20">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 sm:py-16 lg:py-20">
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-14 items-center">
-          {/* Left Editorial Text (6 cols) */}
+          {/* Left Editorial Copy */}
           <div className="lg:col-span-6 space-y-6">
-            <div>
+            <div className="space-y-3">
+              <p className="text-xs uppercase tracking-[0.22em] font-semibold text-[#478A33]">
+                Single-Origin Pantry &amp; Apothecary · Pakistan
+              </p>
               <h1
-                className="text-4xl sm:text-5xl lg:text-6xl text-[#0A3D62] tracking-tight leading-[1.08] font-bold"
-                style={{ fontFamily: 'Cinzel, "Cormorant Garamond", Georgia, serif' }}
+                className="text-4xl sm:text-5xl lg:text-6xl text-[#0F354D] tracking-tight leading-[1.06] font-semibold"
+                style={{ fontFamily: '"Cormorant Garamond", Georgia, serif' }}
               >
                 Nature’s Finest, Thoughtfully Gathered.
               </h1>
             </div>
 
-            {/* CTAs */}
-            <div className="flex flex-col sm:flex-row items-stretch sm:items-center space-y-3 sm:space-y-0 sm:space-x-4 pt-2">
+            <p className="text-sm sm:text-base text-[#526372] leading-relaxed max-w-xl font-sans font-normal">
+              Exquisitely selected single-origin dry fruits, cold stone-ground superfoods, and artisanal hampers by{' '}
+              <strong className="text-[#0F354D] font-semibold">Eirvan Foods®</strong>. Hand-cracked Kashmiri Mamra almonds, high-mountain Gilgit walnuts, and authentic Madinah dates—pure wellness for a better tomorrow.
+            </p>
+
+            {/* Primary & Secondary CTAs */}
+            <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3.5 pt-2">
               <button
-                onClick={handleShopNow}
-                className="px-7 py-4 bg-[#0A3D62] hover:bg-[#072B47] text-[#FBF9F4] font-sans text-xs uppercase tracking-widest font-bold rounded-xl flex items-center justify-center space-x-2 shadow-md hover:shadow-lg transition-all cursor-pointer group"
+                type="button"
+                onClick={() => navigate('/shop')}
+                className="px-7 py-3.5 bg-[#0F354D] hover:bg-[#0A2536] text-[#FAF7F1] font-sans text-xs uppercase tracking-[0.18em] font-bold rounded-xl flex items-center justify-center space-x-2 shadow-md transition-all cursor-pointer group"
               >
                 <span>Explore the Collection</span>
-                <ArrowRight className="w-4 h-4 group-hover:translate-x-1 transition-transform text-[#4E9B36]" />
+                <ArrowRight className="w-4 h-4 group-hover:translate-x-1 transition-transform text-[#5AA343]" />
               </button>
 
               <button
-                onClick={handleStory}
-                className="px-7 py-4 bg-white border border-[#0A3D62]/20 hover:border-[#0A3D62] text-[#0A3D62] font-sans text-xs uppercase tracking-widest font-bold rounded-xl flex items-center justify-center space-x-2 shadow-2xs transition-all cursor-pointer"
+                type="button"
+                onClick={() => navigate('/gift-builder')}
+                className="px-7 py-3.5 bg-white border border-[#E3DBCD] hover:border-[#0F354D] text-[#0F354D] font-sans text-xs uppercase tracking-[0.18em] font-bold rounded-xl flex items-center justify-center transition-all cursor-pointer"
               >
-                <span>Discover Our Story</span>
+                <span>Bespoke Gift Studio</span>
               </button>
             </div>
           </div>
 
-          {/* Right Editorial Still Life (6 cols) */}
+          {/* Right Editorial Still Life */}
           <div className="lg:col-span-6 relative">
             <div className="relative mx-auto max-w-lg lg:max-w-none">
-              {/* Main Still Life with Clean Frame */}
-              <div className="aspect-4/3 sm:aspect-5/4 rounded-3xl overflow-hidden border border-[#0A3D62]/15 shadow-xl bg-white relative">
+              <div className="aspect-4/3 sm:aspect-5/4 rounded-2xl overflow-hidden border border-[#E3DBCD] shadow-lg bg-white relative">
                 <picture className="w-full h-full">
                   <source srcSet="/assets/images/hero_mediterranean_pantry_mobile.webp" media="(max-width: 640px)" type="image/webp" />
                   <source srcSet="/assets/images/hero_mediterranean_pantry_1794054052086.webp" type="image/webp" />
@@ -71,96 +71,78 @@ export const HeroSection: React.FC = () => {
                     height="480"
                     fetchPriority="high"
                     decoding="async"
+                    onError={(e) => handleImageError(e, LOCAL_FALLBACK_IMAGES.mixed)}
                     className="w-full h-full object-cover"
                   />
                 </picture>
-
-                {/* Brand emblem badge overlay */}
-                <div className="absolute top-4 right-4 bg-white/95 backdrop-blur-md px-3.5 py-2 rounded-2xl border border-[#0A3D62]/15 text-[11px] text-[#0A3D62] shadow-sm flex items-center space-x-2">
-                  <img
-                    src="/assets/aistudio/Eirvan_Foods_Natural_Goodness_Logo_8d5cce5b.png"
-                    alt="Eirvan Foods emblem"
-                    width="24"
-                    height="24"
-                    decoding="async"
-                    className="w-6 h-6 object-contain"
-                  />
-                  <span className="font-bold tracking-wider text-[10px] uppercase font-sans">100% Pure &amp; Natural</span>
-                </div>
-
-                {/* Quiet caption badge */}
-                <div className="absolute bottom-4 left-4 right-4 sm:right-auto bg-[#FBF9F4]/95 backdrop-blur-md px-4 py-2 rounded-xl border border-[#0A3D62]/15 text-[11px] text-[#0A3D62] shadow-sm flex items-center space-x-2">
-                  <span className="w-2 h-2 rounded-full bg-[#4E9B36]" />
-                  <span className="font-sans font-semibold">Eirvan Foods Pantry · Natural Goodness Table</span>
-                </div>
               </div>
             </div>
           </div>
         </div>
       </div>
 
-      {/* SECTION 2: TRUST STRIP (Max 4 items, refined line icons) */}
-      <div className="border-t border-[#0A3D62]/10 bg-[#EEF5FA]/60 py-7">
+      {/* 4-Item Trust Strip */}
+      <div className="border-t border-[#E3DBCD] bg-[#F1ECE2]/65 py-6">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="grid grid-cols-2 lg:grid-cols-4 gap-6 sm:gap-8">
-            <div className="flex items-center space-x-3.5">
-              <div className="w-10 h-10 rounded-full bg-white border border-[#4E9B36]/30 flex items-center justify-center shrink-0 text-[#4E9B36] shadow-xs">
-                <ShieldCheck className="w-5 h-5" />
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-5 sm:gap-8">
+            <div className="flex items-start space-x-3">
+              <div className="w-9 h-9 rounded-xl bg-white border border-[#E3DBCD] flex items-center justify-center shrink-0 text-[#478A33]">
+                <ShieldCheck className="w-4 h-4" />
               </div>
               <div>
-                <h2 className="text-xs uppercase tracking-wider font-bold text-[#0A3D62]">
+                <h2 className="text-xs uppercase tracking-wider font-bold text-[#0F354D]">
                   Carefully Selected
                 </h2>
-                <p className="text-[11px] text-[#15222E]/70 leading-snug">
+                <p className="text-[11px] text-[#526372] leading-snug mt-0.5">
                   Hand-inspected single-origin mountain harvests.
                 </p>
               </div>
             </div>
 
-            <div className="flex items-center space-x-3.5">
-              <div className="w-10 h-10 rounded-full bg-white border border-[#4E9B36]/30 flex items-center justify-center shrink-0 text-[#4E9B36] shadow-xs">
-                <PackageCheck className="w-5 h-5" />
+            <div className="flex items-start space-x-3">
+              <div className="w-9 h-9 rounded-xl bg-white border border-[#E3DBCD] flex items-center justify-center shrink-0 text-[#478A33]">
+                <PackageCheck className="w-4 h-4" />
               </div>
               <div>
-                <h2 className="text-xs uppercase tracking-wider font-bold text-[#0A3D62]">
+                <h2 className="text-xs uppercase tracking-wider font-bold text-[#0F354D]">
                   Thoughtful Packaging
                 </h2>
-                <p className="text-[11px] text-[#15222E]/70 leading-snug">
-                  Airtight vacuum seals preserving delicate natural oils.
+                <p className="text-[11px] text-[#526372] leading-snug mt-0.5">
+                  Airtight vacuum seals preserving natural oils.
                 </p>
               </div>
             </div>
 
-            <div className="flex items-center space-x-3.5">
-              <div className="w-10 h-10 rounded-full bg-white border border-[#4E9B36]/30 flex items-center justify-center shrink-0 text-[#4E9B36] shadow-xs">
-                <Truck className="w-5 h-5" />
+            <div className="flex items-start space-x-3">
+              <div className="w-9 h-9 rounded-xl bg-white border border-[#E3DBCD] flex items-center justify-center shrink-0 text-[#478A33]">
+                <Truck className="w-4 h-4" />
               </div>
               <div>
-                <h2 className="text-xs uppercase tracking-wider font-bold text-[#0A3D62]">
+                <h2 className="text-xs uppercase tracking-wider font-bold text-[#0F354D]">
                   Convenient Ordering
                 </h2>
-                <p className="text-[11px] text-[#15222E]/70 leading-snug">
-                  Nationwide Cash on Delivery &amp; Bank Transfer across Pakistan.
+                <p className="text-[11px] text-[#526372] leading-snug mt-0.5">
+                  Nationwide COD &amp; Bank Transfer across Pakistan.
                 </p>
               </div>
             </div>
 
-            <div className="flex items-center space-x-3.5">
-              <div className="w-10 h-10 rounded-full bg-white border border-[#4E9B36]/30 flex items-center justify-center shrink-0 text-[#4E9B36] shadow-xs">
-                <HeartHandshake className="w-5 h-5" />
+            <div className="flex items-start space-x-3">
+              <div className="w-9 h-9 rounded-xl bg-white border border-[#E3DBCD] flex items-center justify-center shrink-0 text-[#478A33]">
+                <HeartHandshake className="w-4 h-4" />
               </div>
               <div>
-                <h2 className="text-xs uppercase tracking-wider font-bold text-[#0A3D62]">
-                  Customer Support
+                <h2 className="text-xs uppercase tracking-wider font-bold text-[#0F354D]">
+                  7-Day Promise
                 </h2>
-                <p className="text-[11px] text-[#15222E]/70 leading-snug">
-                  Dedicated care helpline &amp; 7-day freshness guarantee.
+                <p className="text-[11px] text-[#526372] leading-snug mt-0.5">
+                  Dedicated concierge helpline &amp; freshness guarantee.
                 </p>
               </div>
             </div>
           </div>
         </div>
       </div>
-    </div>
+    </section>
   );
 };

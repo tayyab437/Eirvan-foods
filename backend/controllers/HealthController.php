@@ -41,9 +41,13 @@ final class HealthController
             'openssl' => extension_loaded('openssl'),
             'json' => extension_loaded('json'),
             'mbstring' => extension_loaded('mbstring'),
+            'gd' => extension_loaded('gd') && function_exists('imagewebp'),
+            'fileinfo' => class_exists(\finfo::class),
         ];
 
         $credentialsPresent = $this->jwtService->isConfigured();
+        $uploadsDir = (string) ($this->config['uploads_dir'] ?? '');
+        $uploadsWritable = $uploadsDir !== '' && is_dir($uploadsDir) && is_writable($uploadsDir);
         $firestoreConnected = false;
         $firestoreNote = 'Service account JSON not configured.';
 
@@ -74,6 +78,7 @@ final class HealthController
                 'phpCompatible' => version_compare(PHP_VERSION, '8.1.0', '>='),
                 'phpSeries' => PHP_MAJOR_VERSION . '.' . PHP_MINOR_VERSION,
                 'extensions' => $extensions,
+                'uploadsWritable' => $uploadsWritable,
                 'credentialsConfigured' => $credentialsPresent,
                 'geminiConfigured' => ($this->config['gemini_api_key'] ?? '') !== '',
                 'firestoreConnected' => $firestoreConnected,

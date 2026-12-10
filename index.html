@@ -5,7 +5,6 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <script>
       (function() {
-        // Intercept console.error to silence Vite WebSocket logs
         var origConsoleError = console.error;
         console.error = function() {
           var args = Array.prototype.slice.call(arguments);
@@ -16,21 +15,18 @@
           return origConsoleError.apply(console, arguments);
         };
 
-        // Stub/guard WebSocket constructor for Vite HMR connections
         if (typeof window !== 'undefined' && window.WebSocket) {
           var RealWebSocket = window.WebSocket;
-          window.WebSocket = function(url, protocols) {
+          window.WebSocket = function(url) {
             try {
-              // Check if connection is from Vite client
               var stack = new Error().stack || '';
               if (stack.indexOf('@vite/client') !== -1 || (typeof url === 'string' && (url.indexOf('ais-dev') !== -1 || url.indexOf('ais-pre') !== -1))) {
-                // Return a harmless dummy event emitter
-                var dummy = {
+                return {
                   binaryType: 'blob',
                   bufferedAmount: 0,
                   extensions: '',
                   protocol: '',
-                  readyState: 3, // CLOSED
+                  readyState: 3,
                   url: url,
                   onopen: null,
                   onmessage: null,
@@ -42,7 +38,6 @@
                   removeEventListener: function() {},
                   dispatchEvent: function() { return false; }
                 };
-                return dummy;
               }
             } catch(e) {}
             return new (Function.prototype.bind.apply(RealWebSocket, [null].concat(Array.prototype.slice.call(arguments))));
@@ -81,16 +76,72 @@
     <meta property="og:description" content="Eirvan Foods - Premium single-origin dry fruits, wholesome nuts, stone-ground powders, and artisan gift hampers. Natural Goodness • Better Tomorrow." />
     <meta property="og:type" content="website" />
     <meta property="og:site_name" content="Eirvan Foods®" />
-    <meta property="og:url" content="https://eirvanfoods.com/" />
-    <meta property="og:image" content="https://eirvanfoods.com/assets/images/hero_mediterranean_pantry_1794054052086.jpg" />
+    <meta property="og:url" content="https://www.eirvanfoods.com/" />
+    <meta property="og:image" content="https://www.eirvanfoods.com/assets/images/hero_mediterranean_pantry_1794054052086.webp" />
     <meta name="twitter:card" content="summary_large_image" />
-    <meta name="twitter:image" content="https://eirvanfoods.com/assets/images/hero_mediterranean_pantry_1794054052086.jpg" />
+    <meta name="twitter:image" content="https://www.eirvanfoods.com/assets/images/hero_mediterranean_pantry_1794054052086.webp" />
     <link rel="help" href="/llms.txt" type="text/markdown" title="LLM Summary" />
     <link rel="ard" href="/.well-known/ard.json" type="application/json" title="ARD Manifest" />
-    <link rel="canonical" href="https://eirvanfoods.com/" />
+    <link rel="canonical" href="https://www.eirvanfoods.com/" />
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@graph": [
+          {
+            "@type": "Organization",
+            "@id": "https://www.eirvanfoods.com/#organization",
+            "name": "Eirvan Foods",
+            "url": "https://www.eirvanfoods.com/",
+            "logo": "https://www.eirvanfoods.com/assets/aistudio/Eirvan_Foods_Natural_Goodness_Logo_8d5cce5b.png",
+            "telephone": "+92 317 6369458",
+            "email": "eirvanfoods@gmail.com",
+            "sameAs": [
+              "https://wa.me/923176369458"
+            ],
+            "contactPoint": {
+              "@type": "ContactPoint",
+              "telephone": "+92 317 6369458",
+              "email": "eirvanfoods@gmail.com",
+              "contactType": "customer service",
+              "areaServed": "PK",
+              "availableLanguage": ["English", "Urdu"]
+            },
+            "address": {
+              "@type": "PostalAddress",
+              "streetAddress": "Mughalpura",
+              "addressLocality": "Lahore",
+              "addressCountry": "PK"
+            }
+          },
+          {
+            "@type": "LocalBusiness",
+            "@id": "https://www.eirvanfoods.com/#localbusiness",
+            "name": "Eirvan Foods",
+            "url": "https://www.eirvanfoods.com/",
+            "image": "https://www.eirvanfoods.com/assets/images/hero_mediterranean_pantry_1794054052086.webp",
+            "telephone": "+92 317 6369458",
+            "email": "eirvanfoods@gmail.com",
+            "parentOrganization": { "@id": "https://www.eirvanfoods.com/#organization" },
+            "address": {
+              "@type": "PostalAddress",
+              "streetAddress": "Mughalpura",
+              "addressLocality": "Lahore",
+              "addressCountry": "PK"
+            }
+          },
+          {
+            "@type": "WebSite",
+            "@id": "https://www.eirvanfoods.com/#website",
+            "url": "https://www.eirvanfoods.com/",
+            "name": "Eirvan Foods® - Natural Goodness • Better Tomorrow",
+            "publisher": { "@id": "https://www.eirvanfoods.com/#organization" }
+          }
+        ]
+      }
+    </script>
 
     <!-- PWA and Mobile Meta Tags -->
-    <meta name="theme-color" content="#0A3D62" />
+    <meta name="theme-color" content="#0F354D" />
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
@@ -99,65 +150,69 @@
     <link rel="manifest" href="/manifest.webmanifest" />
     <link rel="icon" type="image/svg+xml" href="/icon.svg" />
 
-    <!-- Preload critical LCP assets with media queries for Slow 4G networks -->
+    <!-- Preload critical LCP assets -->
     <link rel="preload" as="image" href="/assets/aistudio/Eirvan_Foods_Natural_Goodness_Logo_8d5cce5b.png" type="image/png" fetchpriority="high" />
     <link rel="preload" as="image" href="/assets/images/hero_mediterranean_pantry_mobile.webp" type="image/webp" media="(max-width: 640px)" fetchpriority="high" />
     <link rel="preload" as="image" href="/assets/images/hero_mediterranean_pantry_1794054052086.webp" type="image/webp" media="(min-width: 641px)" fetchpriority="high" />
 
-    <!-- Preconnect hints (strictly <= 3 critical origins to eliminate connection warning) -->
+    <!-- Preconnect hints -->
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link rel="preconnect" href="https://firestore.googleapis.com" crossorigin />
     <link rel="dns-prefetch" href="https://gen-lang-client-0351129330.firebaseapp.com" />
 
-
-    <!-- Optimized non-render-blocking Google Fonts with font-display: swap -->
-    <link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700&family=Cormorant+Garamond:ital,wght@0,600;1,600&family=Manrope:wght@400;600;700;800&display=swap" />
-    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700&family=Cormorant+Garamond:ital,wght@0,600;1,600&family=Manrope:wght@400;600;700;800&display=swap" media="print" onload="this.media='all'" />
+    <!-- Google Fonts: Cinzel (crest), Cormorant Garamond (editorial serif), Manrope (sans) -->
+    <link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700&family=Cormorant+Garamond:ital,wght@0,500;0,600;0,700;1,600&family=Manrope:wght@400;500;600;700;800&display=swap" />
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700&family=Cormorant+Garamond:ital,wght@0,500;0,600;0,700;1,600&family=Manrope:wght@400;500;600;700;800&display=swap" media="print" onload="this.media='all'" />
     <noscript>
-      <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700&family=Cormorant+Garamond:ital,wght@0,600;1,600&family=Manrope:wght@400;600;700;800&display=swap" />
+      <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700&family=Cormorant+Garamond:ital,wght@0,500;0,600;0,700;1,600&family=Manrope:wght@400;500;600;700;800&display=swap" />
     </noscript>
   </head>
-  <body class="bg-[#FBF9F4] text-[#15222E] antialiased selection:bg-[#4E9B36]/20 selection:text-[#0A3D62]">
+  <body class="bg-[#FAF7F1] text-[#15222E] antialiased selection:bg-[#478A33]/20 selection:text-[#0F354D]">
     <div id="root">
-      <div class="min-h-screen flex flex-col bg-[#F7F4EC] w-full max-w-full overflow-x-hidden">
-        <header class="sticky top-0 z-40 bg-[#FBF9F4]/95 backdrop-blur-md border-b border-[#D8E6F0] w-full max-w-full">
-          <div class="bg-[#0A3D62] text-[#FBF9F4] py-2 px-4 text-xs font-medium tracking-wide border-b border-[#072B47]">
-            <div class="max-w-7xl mx-auto flex items-center justify-between">
+      <div class="min-h-screen flex flex-col bg-[#FAF7F1] w-full max-w-full overflow-x-hidden">
+        <header class="sticky top-0 z-40 bg-[#FAF7F1]/95 backdrop-blur-md border-b border-[#E3DBCD] w-full max-w-full">
+          <div class="bg-[#0F354D] text-[#FAF7F1] py-2 px-4 text-xs font-medium tracking-wide border-b border-[#0A2536]">
+            <div class="max-w-7xl mx-auto flex items-center justify-between gap-4">
               <div class="flex items-center space-x-2 truncate">
-                <span class="text-[10px] uppercase tracking-widest text-[#58A838] font-bold font-sans">
-                  Eirvan Dispatch:
+                <span class="text-[10px] uppercase tracking-[0.18em] text-[#5AA343] font-bold font-sans shrink-0">
+                  Eirvan Dispatch
                 </span>
-                <span class="truncate text-[#FBF9F4]/95 font-sans">
-                  🚚 Nationwide Delivery Across Pakistan • FREE Shipping on Orders Over Rs. 3,500 • Fresh 2026 Winter Harvest
+                <span class="text-[#FAF7F1]/40">·</span>
+                <span class="truncate text-[#FAF7F1]/90 font-sans">
+                  Nationwide Delivery Across Pakistan · Free Shipping on Orders Over Rs. 3,500 · 2026 Winter Harvest
                 </span>
               </div>
-              <div class="hidden md:flex items-center space-x-6 text-xs text-[#EDF4F9]">
-                <a href="tel:+923176369458" class="hover:underline transition-colors">Concierge: +92 317 6369458</a>
+              <div class="hidden md:flex items-center space-x-4 text-xs text-[#EEF3F6] shrink-0">
+                <a href="tel:+923176369458" class="hover:underline transition-colors">+92 317 6369458</a>
+                <span class="text-white/25">|</span>
+                <a href="https://wa.me/923176369458" target="_blank" rel="noreferrer" class="hover:underline transition-colors">WhatsApp</a>
+                <span class="text-white/25">|</span>
+                <a href="mailto:eirvanfoods@gmail.com" class="hidden lg:inline hover:underline transition-colors">eirvanfoods@gmail.com</a>
               </div>
             </div>
           </div>
-          <div class="max-w-7xl mx-auto px-2 sm:px-4 lg:px-8 w-full max-w-full overflow-hidden">
-            <div class="flex items-center justify-between h-16 sm:h-20 gap-2 sm:gap-4 lg:gap-6 w-full">
-              <div class="flex items-center space-x-1.5 sm:space-x-2.5 shrink-0">
-                <div class="h-9 sm:h-12 flex items-center justify-center shrink-0">
+          <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 w-full">
+            <div class="flex items-center justify-between h-16 sm:h-20 gap-4 w-full">
+              <div class="flex items-center space-x-2.5 shrink-0">
+                <div class="h-10 sm:h-12 flex items-center justify-center shrink-0">
                   <img
                     src="/assets/aistudio/Eirvan_Foods_Natural_Goodness_Logo_8d5cce5b.png"
                     alt="Eirvan Foods - Natural Goodness • Better Tomorrow"
-                    width="240"
-                    height="56"
+                    width="48"
+                    height="48"
                     decoding="async"
-                    class="h-9 sm:h-12 w-auto object-contain"
+                    class="h-10 sm:h-12 w-auto object-contain"
                   />
                 </div>
                 <div class="flex items-baseline space-x-1">
-                  <span class="text-lg sm:text-2xl font-bold text-[#0A3D62] tracking-wide" style="font-family: Cinzel, Georgia, serif;">
+                  <span class="text-lg sm:text-2xl font-bold text-[#0F354D] tracking-wide" style="font-family: Cinzel, Georgia, serif;">
                     EIRVAN
                   </span>
-                  <span class="text-[10px] sm:text-xs font-sans font-extrabold text-[#0A3D62] tracking-wider uppercase">
+                  <span class="text-[10px] sm:text-xs font-sans font-extrabold text-[#0F354D] tracking-wider uppercase">
                     FOODS
                   </span>
-                  <span class="text-[10px] text-[#0A3D62] font-mono">®</span>
+                  <span class="text-[10px] text-[#0F354D] font-mono">®</span>
                 </div>
               </div>
             </div>
@@ -165,38 +220,36 @@
         </header>
 
         <main class="flex-1 w-full max-w-full overflow-x-hidden">
-          <div class="relative overflow-hidden bg-[#FBF9F4] border-b border-[#0A3D62]/10 w-full max-w-full">
-            <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12 sm:py-16 lg:py-20">
+          <div class="relative overflow-hidden bg-[#FAF7F1] border-b border-[#E3DBCD] w-full max-w-full">
+            <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 sm:py-16 lg:py-20">
               <div class="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-14 items-center">
                 <div class="lg:col-span-6 space-y-6">
                   <div class="space-y-3">
-                    <div class="inline-flex items-center space-x-2 px-3 py-1 bg-[#4E9B36]/10 border border-[#4E9B36]/30 rounded-full">
-                      <span class="text-xs uppercase tracking-[0.2em] font-bold text-[#0A3D62]">
-                        EIRVAN FOODS · NATURAL GOODNESS
-                      </span>
-                    </div>
-                    <h1 class="text-4xl sm:text-5xl lg:text-6xl text-[#0A3D62] tracking-tight leading-[1.08] font-bold" style="font-family: Cinzel, 'Cormorant Garamond', Georgia, serif;">
+                    <p class="text-xs uppercase tracking-[0.22em] font-semibold text-[#478A33]">
+                      Single-Origin Pantry &amp; Apothecary · Pakistan
+                    </p>
+                    <h1 class="text-4xl sm:text-5xl lg:text-6xl text-[#0F354D] tracking-tight leading-[1.06] font-semibold" style="font-family: 'Cormorant Garamond', Georgia, serif;">
                       Nature’s Finest, Thoughtfully Gathered.
                     </h1>
                   </div>
 
-                  <p class="text-sm sm:text-base text-[#15222E]/80 leading-relaxed max-w-xl font-sans font-normal">
-                    Discover exquisitely selected dry fruits, cold stone-ground superfoods, and artisanal nutrition blends by <strong class="text-[#0A3D62]">Eirvan Foods®</strong>. From hand-cracked Kashmiri Mamra almonds to high-mountain Gilgit walnuts and authentic Madinah dates—pure wellness for a better tomorrow.
+                  <p class="text-sm sm:text-base text-[#526372] leading-relaxed max-w-xl font-sans font-normal">
+                    Exquisitely selected single-origin dry fruits, cold stone-ground superfoods, and artisanal hampers by <strong class="text-[#0F354D] font-semibold">Eirvan Foods®</strong>. Hand-cracked Kashmiri Mamra almonds, high-mountain Gilgit walnuts, and authentic Madinah dates—pure wellness for a better tomorrow.
                   </p>
 
-                  <div class="flex flex-col sm:flex-row items-stretch sm:items-center space-y-3 sm:space-y-0 sm:space-x-4 pt-2">
-                    <div class="px-7 py-4 bg-[#0A3D62] text-[#FBF9F4] font-sans text-xs uppercase tracking-widest font-bold rounded-xl flex items-center justify-center space-x-2 shadow-md">
+                  <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-3.5 pt-2">
+                    <div class="px-7 py-3.5 bg-[#0F354D] text-[#FAF7F1] font-sans text-xs uppercase tracking-[0.18em] font-bold rounded-xl flex items-center justify-center">
                       <span>Explore the Collection</span>
                     </div>
-                    <div class="px-7 py-4 bg-white border border-[#0A3D62]/20 text-[#0A3D62] font-sans text-xs uppercase tracking-widest font-bold rounded-xl flex items-center justify-center space-x-2 shadow-2xs">
-                      <span>Discover Our Story</span>
+                    <div class="px-7 py-3.5 bg-white border border-[#E3DBCD] text-[#0F354D] font-sans text-xs uppercase tracking-[0.18em] font-bold rounded-xl flex items-center justify-center">
+                      <span>Bespoke Gift Studio</span>
                     </div>
                   </div>
                 </div>
 
                 <div class="lg:col-span-6 relative">
                   <div class="relative mx-auto max-w-lg lg:max-w-none">
-                    <div class="aspect-4/3 sm:aspect-5/4 rounded-3xl overflow-hidden border border-[#0A3D62]/15 shadow-xl bg-white relative">
+                    <div class="aspect-4/3 sm:aspect-5/4 rounded-2xl overflow-hidden border border-[#E3DBCD] shadow-lg bg-white relative">
                       <picture class="w-full h-full">
                         <source srcset="/assets/images/hero_mediterranean_pantry_mobile.webp" media="(max-width: 640px)" type="image/webp" />
                         <source srcset="/assets/images/hero_mediterranean_pantry_1794054052086.webp" type="image/webp" />
@@ -223,4 +276,3 @@
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>
-

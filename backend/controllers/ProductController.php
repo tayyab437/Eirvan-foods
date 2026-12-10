@@ -16,7 +16,8 @@ final class ProductController
     public function __construct(
         private FirestoreService $firestore,
         private AuthMiddleware $auth,
-        private RateLimitMiddleware $rateLimit
+        private RateLimitMiddleware $rateLimit,
+        private ?MediaController $media = null
     ) {}
 
     public function upsertAdmin(array $input): array
@@ -104,6 +105,19 @@ final class ProductController
         ];
 
         $this->firestore->setDocument('products', $productId, $doc);
+
+        if ($this->media !== null && is_array($existing)) {
+            $oldUrls = array_filter(array_merge(
+                [(string) ($existing['imageUrl'] ?? '')],
+                (array) ($existing['galleryImages'] ?? [])
+            ));
+            $newUrls = array_filter(array_merge([$doc['imageUrl']], $doc['galleryImages']));
+            $removed = array_diff($oldUrls, $newUrls);
+            if (!empty($removed)) {
+                $this->media->cleanupAbandonedUrls($removed, $productId, 'products');
+            }
+        }
+
         return ['status' => 200, 'body' => ['success' => true, 'product' => $doc]];
     }
 
@@ -114,7 +128,17 @@ final class ProductController
             return ['status' => 400, 'body' => ['success' => false, 'error' => 'Invalid product ID.']];
         }
 
+        $existing = $this->firestore->getDocument('products', $productId);
         $this->firestore->deleteDocument('products', $productId);
+
+        if ($this->media !== null && is_array($existing)) {
+            $oldUrls = array_filter(array_merge(
+                [(string) ($existing['imageUrl'] ?? '')],
+                (array) ($existing['galleryImages'] ?? [])
+            ));
+            $this->media->cleanupAbandonedUrls($oldUrls, $productId, 'products');
+        }
+
         return ['status' => 200, 'body' => ['success' => true]];
     }
 
@@ -153,6 +177,7 @@ final class ProductController
             return ['status' => 422, 'body' => ['success' => false, 'error' => 'Valid category id and name required.']];
         }
 
+        $existingCat = $this->firestore->getDocument('categories', $id);
         $doc = [
             'id' => $id,
             'name' => $name,
@@ -162,6 +187,9 @@ final class ProductController
         ];
 
         $this->firestore->setDocument('categories', $id, $doc);
+        if ($this->media !== null && is_array($existingCat) && !empty($existingCat['image']) && $existingCat['image'] !== $doc['image']) {
+            $this->media->cleanupAbandonedUrls([(string) $existingCat['image']], $id, 'categories');
+        }
         return ['status' => 200, 'body' => ['success' => true, 'category' => $doc]];
     }
 
@@ -172,7 +200,11 @@ final class ProductController
             return ['status' => 400, 'body' => ['success' => false, 'error' => 'Invalid category ID.']];
         }
 
+        $existingCat = $this->firestore->getDocument('categories', $categoryId);
         $this->firestore->deleteDocument('categories', $categoryId);
+        if ($this->media !== null && is_array($existingCat) && !empty($existingCat['image'])) {
+            $this->media->cleanupAbandonedUrls([(string) $existingCat['image']], $categoryId, 'categories');
+        }
         return ['status' => 200, 'body' => ['success' => true]];
     }
 
@@ -192,6 +224,7 @@ final class ProductController
             return ['status' => 422, 'body' => ['success' => false, 'error' => 'inventoryPolicy must be tracked or unlimited.']];
         }
 
+        $existingBox = $this->firestore->getDocument('shahi_boxes', $id);
         $doc = [
             'id' => $id,
             'name' => $name,
@@ -215,6 +248,9 @@ final class ProductController
         }
 
         $this->firestore->setDocument('shahi_boxes', $id, $doc);
+        if ($this->media !== null && is_array($existingBox) && !empty($existingBox['image']) && $existingBox['image'] !== $doc['image']) {
+            $this->media->cleanupAbandonedUrls([(string) $existingBox['image']], $id, 'shahi_boxes');
+        }
         return ['status' => 200, 'body' => ['success' => true, 'box' => $doc]];
     }
 
@@ -224,7 +260,11 @@ final class ProductController
         if (!RequestValidator::isValidDocId($boxId)) {
             return ['status' => 400, 'body' => ['success' => false, 'error' => 'Invalid box ID.']];
         }
+        $existingBox = $this->firestore->getDocument('shahi_boxes', $boxId);
         $this->firestore->deleteDocument('shahi_boxes', $boxId);
+        if ($this->media !== null && is_array($existingBox) && !empty($existingBox['image'])) {
+            $this->media->cleanupAbandonedUrls([(string) $existingBox['image']], $boxId, 'shahi_boxes');
+        }
         return ['status' => 200, 'body' => ['success' => true]];
     }
 
@@ -254,6 +294,7 @@ final class ProductController
             ];
         }
 
+        $existingIng = $this->firestore->getDocument('shahi_ingredients', $id);
         $doc = [
             'id' => $id,
             'name' => $name,
@@ -284,6 +325,9 @@ final class ProductController
         }
 
         $this->firestore->setDocument('shahi_ingredients', $id, $doc);
+        if ($this->media !== null && is_array($existingIng) && !empty($existingIng['image']) && $existingIng['image'] !== $doc['image']) {
+            $this->media->cleanupAbandonedUrls([(string) $existingIng['image']], $id, 'shahi_ingredients');
+        }
         return ['status' => 200, 'body' => ['success' => true, 'ingredient' => $doc]];
     }
 
@@ -293,7 +337,11 @@ final class ProductController
         if (!RequestValidator::isValidDocId($ingId)) {
             return ['status' => 400, 'body' => ['success' => false, 'error' => 'Invalid ingredient ID.']];
         }
+        $existingIng = $this->firestore->getDocument('shahi_ingredients', $ingId);
         $this->firestore->deleteDocument('shahi_ingredients', $ingId);
+        if ($this->media !== null && is_array($existingIng) && !empty($existingIng['image'])) {
+            $this->media->cleanupAbandonedUrls([(string) $existingIng['image']], $ingId, 'shahi_ingredients');
+        }
         return ['status' => 200, 'body' => ['success' => true]];
     }
 }

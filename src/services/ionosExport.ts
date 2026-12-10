@@ -18,7 +18,7 @@ return [
     'service_account_path' => __DIR__ . '/../credentials/service-account.json',
     'gemini_api_key' => '', // Optional: set only if AI Sommelier / Image Studio endpoints are enabled
     'allowed_origins' => [
-        'https://eirvanfoods.com',
+        'https://www.eirvanfoods.com',
     ],
     'trusted_proxies' => [],
 ];

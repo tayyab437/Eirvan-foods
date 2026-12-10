@@ -15,6 +15,7 @@ import {
   ShahiMixBox,
   ShahiMixIngredient,
 } from '../types';
+import { formatContactPhone, normalizeContactEmail } from '../utils/storeSettings';
 
 /**
  * Public read-only storefront Firestore synchronization.
@@ -67,9 +68,15 @@ export const db_initPublicSync = async (
         const sanitized: Partial<StoreSettings> = {
           ...(typeof raw.storeName === 'string' ? { storeName: raw.storeName } : {}),
           ...(typeof raw.tagline === 'string' ? { tagline: raw.tagline } : {}),
-          ...(typeof raw.contactPhone === 'string' ? { contactPhone: raw.contactPhone } : {}),
-          ...(typeof raw.whatsappNumber === 'string' ? { whatsappNumber: raw.whatsappNumber } : {}),
-          ...(typeof raw.contactEmail === 'string' ? { contactEmail: raw.contactEmail } : {}),
+          ...(typeof raw.contactPhone === 'string' && raw.contactPhone.trim()
+            ? { contactPhone: formatContactPhone(raw.contactPhone) }
+            : {}),
+          ...(typeof raw.whatsappNumber === 'string' && raw.whatsappNumber.trim()
+            ? { whatsappNumber: formatContactPhone(raw.whatsappNumber) }
+            : {}),
+          ...(typeof raw.contactEmail === 'string' && raw.contactEmail.trim()
+            ? { contactEmail: normalizeContactEmail(raw.contactEmail) }
+            : {}),
           ...(typeof raw.freeShippingThreshold === 'number' ? { freeShippingThreshold: raw.freeShippingThreshold } : {}),
           ...(typeof raw.standardShippingRate === 'number' ? { standardShippingRate: raw.standardShippingRate } : {}),
           ...(typeof raw.codEnabled === 'boolean' ? { codEnabled: raw.codEnabled } : {}),
@@ -82,7 +89,7 @@ export const db_initPublicSync = async (
                   accountTitle: String(rawBank.accountTitle ?? ''),
                   accountNumber: String(rawBank.accountNumber ?? ''),
                   iban: String(rawBank.iban ?? ''),
-                  raastId: String(rawBank.raastId ?? ''),
+                  raastId: '',
                 },
               }
             : {}),

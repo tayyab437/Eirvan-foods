@@ -2,41 +2,53 @@
 
 @theme {
   --font-brand-title: "Cinzel", "Cormorant Garamond", Georgia, serif;
+  --font-serif: "Cormorant Garamond", Georgia, serif;
   --font-serif-headline: "Cormorant Garamond", Georgia, serif;
-  --font-serif-heading: "DM Serif Display", Georgia, serif;
+  --font-serif-heading: "Cormorant Garamond", Georgia, serif;
   --font-sans: "Manrope", system-ui, -apple-system, sans-serif;
-  --font-tagline: "Montserrat", "Manrope", sans-serif;
 
-  /* Eirvan Foods Brand Color Palette (Derived from official logo) */
-  --color-eirvan-navy: #0a3d62;
-  --color-eirvan-navy-dark: #072b47;
-  --color-eirvan-navy-light: #125585;
-  --color-eirvan-green: #4e9b36;
-  --color-eirvan-green-dark: #3a7927;
-  --color-eirvan-green-light: #65b74b;
-  --color-eirvan-amber: #c6842d;
-  --color-eirvan-amber-dark: #a86c1f;
-  --color-eirvan-cream: #fbf9f4;
+  /* Unified Eirvan Foods Mediterranean Editorial + Modern Minimalism Palette */
+  --color-eirvan-canvas: #faf7f1;
+  --color-eirvan-surface: #ffffff;
+  --color-eirvan-stone: #f1ece2;
+  --color-eirvan-border: #e3dbcd;
+  --color-eirvan-ink: #15222e;
+  --color-eirvan-muted: #526372;
+
+  --color-eirvan-navy: #0f354d;
+  --color-eirvan-navy-dark: #0a2536;
+  --color-eirvan-navy-light: #1a4b6b;
+
+  --color-eirvan-green: #478a33;
+  --color-eirvan-green-dark: #366c26;
+  --color-eirvan-green-light: #5aa343;
+
+  --color-eirvan-gold: #b5843a;
+  --color-eirvan-gold-dark: #93692b;
+  --color-eirvan-amber: #b5843a;
+  --color-eirvan-amber-dark: #93692b;
+
+  --color-eirvan-cream: #faf7f1;
   --color-eirvan-cream-light: #ffffff;
-  --color-eirvan-ice: #eef5fa;
-  --color-eirvan-ice-dark: #dbeaf4;
+  --color-eirvan-ice: #eef3f6;
+  --color-eirvan-ice-dark: #dbe5ec;
 
-  /* Backwards-compatible mappings for existing components */
-  --color-olive: #0a3d62;
-  --color-olive-dark: #072b47;
-  --color-olive-light: #125585;
-  --color-warm-ivory: #fbf9f4;
+  /* Unified semantic legacy aliases so any transitional utility resolves consistently */
+  --color-olive: #0f354d;
+  --color-olive-dark: #0a2536;
+  --color-olive-light: #1a4b6b;
+  --color-warm-ivory: #faf7f1;
   --color-warm-ivory-light: #ffffff;
-  --color-sage: #4e9b36;
-  --color-sage-light: #65b74b;
-  --color-terracotta: #c6842d;
-  --color-terracotta-dark: #a86c1f;
+  --color-sage: #478a33;
+  --color-sage-light: #5aa343;
+  --color-terracotta: #b5843a;
+  --color-terracotta-dark: #93692b;
   --color-espresso: #15222e;
-  --color-espresso-muted: #556877;
-  --color-sand: #eef5fa;
-  --color-sand-light: #f7fafc;
-  --color-brass: #4e9b36;
-  --color-brass-dark: #3a7927;
+  --color-espresso-muted: #526372;
+  --color-sand: #f1ece2;
+  --color-sand-light: #faf7f1;
+  --color-brass: #b5843a;
+  --color-brass-dark: #93692b;
 }
 
 @layer base {
@@ -61,8 +73,8 @@
     padding: 0;
     box-sizing: border-box;
     font-family: var(--font-sans);
-    color: var(--color-espresso);
-    background-color: var(--color-eirvan-cream);
+    color: var(--color-eirvan-ink);
+    background-color: var(--color-eirvan-canvas);
     -webkit-text-size-adjust: 100%;
   }
 
@@ -78,28 +90,46 @@
     height: auto;
   }
 
-  h1, .font-headline {
+  h1, h2, h3, .font-headline, .font-heading {
     font-family: var(--font-serif-headline);
-  }
-
-  h2, h3, h4, .font-heading {
-    font-family: var(--font-serif-heading);
   }
 }
 
-/* Custom scrollbar with Eirvan green and navy */
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Custom slim scrollbar matching Mediterranean navy & botanical green */
 ::-webkit-scrollbar {
   width: 7px;
   height: 7px;
 }
 ::-webkit-scrollbar-track {
-  background: #fbf9f4;
+  background: #faf7f1;
 }
 ::-webkit-scrollbar-thumb {
-  background: #4e9b36;
+  background: #c7bdb0;
   border-radius: 4px;
 }
 ::-webkit-scrollbar-thumb:hover {
-  background: #0a3d62;
+  background: #0f354d;
 }
 
+/* Print stylesheet for clean order receipts and invoices */
+@media print {
+  body {
+    background: #ffffff !important;
+    color: #000000 !important;
+  }
+  header,
+  footer,
+  nav,
+  .no-print,
+  button[aria-label="WhatsApp Support"] {
+    display: none !important;
+  }
+  main {
+    padding: 0 !important;
+    margin: 0 !important;
+  }
+}

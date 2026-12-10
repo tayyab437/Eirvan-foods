@@ -1,0 +1,40 @@
+# Eirvan Foods — Functional Regression Report
+
+**Audit Date:** 2026-12-10  
+**Verification Basis:**  
+1. TypeScript type-check (`npx tsc --noEmit` -> Exit `0`).  
+2. Automated test suites (`npx tsx --test tests/auth-security.test.mjs tests/business-settings.test.mjs tests/payment-and-orders.test.mjs` -> **`26/26` PASS**).  
+3. Live localhost Express preview server checks (`GET /api/health`, `/api/auth/session`, `/api/settings`, `/api/settings/private`, `/api/orders`, `PATCH /api/orders/:id/status`, `POST /api/orders`, `POST /api/tracking`, `POST /api/coupons/validate`).  
+4. Service Worker offline caching check (`node scripts/staging-runtime-test.mjs --checklist` -> `12_api_response_caching_and_sw` **PASS**; suites `01–11`, `13` require live IONOS staging PHP runtime).  
+5. Complete static audit across frontend (`src/`), PHP 8.5 backend (`25` `.php` files in `backend/` & `public_html/api/`), SEO assets, and Firestore rules.
+
+---
+
+## Section B — Customer Storefront Regression Matrix (16-Point Alignment)
+
+| # | Area | Verdict | Evidence & Honest Scope Disclosure |
+|---|---|---|---|
+| **B1** | Responsive Layouts (`375`–`1920` px) | **NOT TESTED** *(Code Verified)* | Zero Chromium/Playwright binaries in container; Tailwind responsive grids, mobile drawers, and `overflow-x-auto` table wrappers verified in source (`RESPONSIVE_TEST_REPORT.md`). |
+| **B2** | Customer Registration, Login, Logout & Session Restoration | **PASS (Intentional Guest + Token Design)** | Customer registration/login/session restoration is intentionally **absent** (`0` `signInWithEmailAndPassword` / `createUserWithEmailAndPassword` calls in `src/`). Guests browse, persist cart (`zds_cart`) & wishlist (`zds_wishlist`), check out via `idempotencyKey`, and track via `orderNumber + phone` or `trackingToken`. **Firebase Auth (`GoogleAuthProvider` + `onAuthStateChanged` session restoration + `signOut`)** applies strictly to `/admin` staff & `AiImageStudio.tsx`. |
+| **B3** | Product Listing, Search, Filtering & PDP | **PASS (Code/Tests)** / *Browser UI NOT TESTED* | Instant search popover (`Navbar.tsx` -> `/shop?q=...`), category & price/stock filtering (`App.tsx`), PDP variants, nutrition, `ImageMagnifier.tsx`, and retired `ProductDetailModal.tsx` verified (`tsc` + build clean). |
+| **B4** | Cart, Quantities, Shipping & Coupon Math | **PASS (Automated Tests + Preview API)** | `tests/payment-and-orders.test.mjs` (#1, #4) verifies Rs `3,500` free-shipping threshold, Rs `250` standard rate, percentage/fixed coupon bounds, non-negative `cartTotal`, and `POST /api/coupons/validate` (`400` on invalid code). |
+| **B5** | Checkout & Order Creation (`ZDS-*`) | **PASS (Automated Tests + Preview API)** / *Live Firestore Order Write NOT TESTED* | `CheckoutView.tsx`, `src/utils/phone.ts`, `RequestValidator.php`, and `OrderController.php` align on Pakistani mobile normalization (`03XXXXXXXXX`), `idempotencyKey`, atomic Firestore transactions, server-side re-pricing, and `ZDS-YYYY-XXXXXX` IDs. Preview `POST /api/orders` returns `422` for empty items or unsupported payment methods. *(Note: Express `previewApi.ts` does not mirror PHP coupon subtraction inside `/api/orders`; IONOS `OrderController.php` applies coupons authoritatively inside Firestore transactions.)* |
+| **B6** | COD & Bank Transfer (`BankTransfer`) Flows | **PASS (Automated Tests + Code)** | `tests/business-settings.test.mjs` (#4) & `tests/payment-and-orders.test.mjs` (#3) verify `COD` & `BankTransfer` (mandatory `bankReference` check) with `Meezan Bank` / `Eirvan Foods` bank display intact. |
+| **B7** | Raast-Related Flow Without Exposing Raast ID | **PASS (Automated Tests)** | `paymentMethod: 'Raast'` displays as Instant Mobile Banking / IBAN Transfer (`Meezan Bank` IBAN/account only). `raastId` stripped across `storeSettings.ts`, `CheckoutView.tsx`, `PolicyModal.tsx`, `OrderTrackingView.tsx`, `AdminSettingsTab.tsx`, `firestoreService.ts`, `previewApi.ts`, and API responses (`tests/business-settings.test.mjs`: `9/9` PASS). |
+| **B8** | Order Tracking (`/track`) & Printable Invoice | **PASS (Automated Tests + Preview API)** | `POST /api/tracking` rejects malformed phone with `HTTP 422`; `TrackingController.php` & `previewApi.ts` return privacy-masked summary on phone lookup vs full invoice (`@media print` in `OrderTrackingView.tsx`) on SHA-256 `trackingToken`. Standardized `Mughalpura, Lahore, Pakistan` + `+92 317 6369458` + `eirvanfoods@gmail.com` confirmed. |
+| **B9** | Reviews & Moderation | **PASS (Auth Boundary + Code)** | Public `POST /api/reviews` sets `status: 'pending'`; storefront filters to `'approved'`. Unauthenticated `GET/PATCH/DELETE /api/reviews` enforce `401`. Live Firestore moderation write not executed. |
+| **B10** | Blog (`/blog`) & Wholesale (`/wholesale`) | **PASS (Code & Contact Helper Tests)** | Accessible article modal (`Escape`/backdrop close); `WholesaleForm.tsx` uses centralized `getStoreContactInfo(settings)` (`tel:+923176369458`, `wa.me/923176369458`, `mailto:eirvanfoods@gmail.com`) and posts to `POST /api/wholesale`. |
+
+---
+
+## Section C — Admin, Backend, Rules & SEO Regression Matrix
+
+| # | Area | Verdict | Evidence & Honest Scope Disclosure |
+|---|---|---|---|
+| **C1** | Admin Authentication & Role Permissions | **PASS (Automated Tests + Live Preview)** | `tests/auth-security.test.mjs` (`11/11` PASS) validates RS256 signature, `email_verified === true`, `/admins/{uid}` active flag & allowlisted role, and `AuthMiddleware.php` alignment. Live unauthenticated `/api/orders`, `/api/settings/private`, and `PATCH /api/orders/:id/status` return `HTTP 401`. |
+| **C2** | Product, Category, Shahi Mix & Inventory Admin | **PASS (Code Verified)** / *Live CRUD NOT TESTED* | 16 modular admin tabs under `src/components/admin/`. `OrderController.php` guarantees transactional stock deduction + single-execution `stockRestored` restoration on cancellation/return. |
+| **C3** | Settings Save / Read-Back & Migration | **PASS (Tests/PHP Code)** / **Conditions Noted** | `tests/business-settings.test.mjs` (#6–#9) confirms `/api/settings` omits `raastId`/private fields and `/api/settings/private` returns `401` anon; `SettingsController.php` implements `PUT /api/settings`, `PUT /api/settings/private`, and `POST /api/settings/migrate`. Express `previewApi.ts` returns `501` for `/api/settings/migrate`. Post-upload admin Settings save + migration on live IONOS/Firestore still required. |
+| **C4** | Image Upload & Deletion (`MediaController.php`) | **PASS (Code Verified)** / *Live GD Exec NOT TESTED* | Verified strict admin auth, `finfo` MIME checks (`jpeg`/`png`/`webp`), `120–4096px` dimensions, `5 MB` cap, WebP output, 4-collection orphan reference protection, and hardened `uploads/products/.htaccess`. Requires live IONOS PHP 8.5 (`gd`, `fileinfo`). |
+| **C5** | PHP 8.5 Compatibility & API Handling | **PASS (Automated Static Scan across 25 `.php` Files)** / *Live Runtime NOT TESTED* | `tests/payment-and-orders.test.mjs` (#5) verifies all `25` PHP files declare `strict_types=1` and contain zero deprecated runtime calls (`curl_close`, `finfo_close`, `xml_parser_free`, active `imagedestroy`, `utf8_encode/decode`, `strftime`). Live PHP 8.5 staging suites (`01–11`, `13`) require IONOS host execution. |
+| **C6** | Firestore Controls & Private Isolation | **PASS (Rules + API Inspection)** | `firestore.rules` locks `/admins/{uid}` + default deny; `DRAFT_firestore.rules` seals `orders`, `coupons`, `private_settings`, `order_idempotency`, `wholesale_inquiries`, and legacy `settings` to `false` (PHP Service Account only) while serving `public_settings/main`. |
+| **C7** | SEO, Canonicals, Sitemap, `robots.txt` & PWA | **PASS (Automated Tests + Artifact Scan)** | Verified in `tests/business-settings.test.mjs` (#9), `tests/payment-and-orders.test.mjs` (#6), and `scripts/staging-runtime-test.mjs --checklist` (`12_api_response_caching_and_sw` PASS). Canonical `https://www.eirvanfoods.com`, JSON-LD (`Organization` + `LocalBusiness` + `WebSite` + dynamic `Product`), 24-URL `sitemap.xml`, `robots.txt`, `llms.txt`, `llms-full.txt`, `ard.json`, and `sw.js` API exclusions confirmed. |

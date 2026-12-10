@@ -1,0 +1,9 @@
+{
+  "firestore": [
+    {
+      "database": "ai-studio-zauqesehatpremiu-a42b0907-2253-405b-8d7e-9cfd4b314afc",
+      "rules": "DRAFT_firestore.rules",
+      "indexes": "firestore.indexes.json"
+    }
+  ]
+}

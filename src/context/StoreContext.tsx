@@ -1,5 +1,7 @@
 import React, { createContext, useContext, useState, useEffect, useCallback, useRef } from 'react';
 import { apiRequest } from '../services/apiClient';
+import { LOCAL_FALLBACK_IMAGES, getCategoryFallbackImage } from '../utils/imageFallback';
+import { sanitizePublicStoreSettings } from '../utils/storeSettings';
 import {
   AdminAuthDiagnostic,
   classifyFirestoreAdminError,
@@ -116,8 +118,8 @@ interface StoreContextType {
   settingsMigrationStatus: SettingsMigrationStatus | null;
   wishlist: string[];
   searchQuery: string;
-  selectedProduct: Product | null;
   isCartOpen: boolean;
+  isWishlistOpen: boolean;
   isAiSommelierOpen: boolean;
   isAiStudioOpen: boolean;
   isGiftWizardOpen: boolean;
@@ -131,8 +133,8 @@ interface StoreContextType {
   retryAdminVerification: () => Promise<void>;
 
   setSearchQuery: (query: string) => void;
-  setSelectedProduct: (prod: Product | null) => void;
   setIsCartOpen: (open: boolean) => void;
+  setIsWishlistOpen: (open: boolean) => void;
   setIsAiSommelierOpen: (open: boolean) => void;
   setIsAiStudioOpen: (open: boolean) => void;
   setIsGiftWizardOpen: (open: boolean) => void;
@@ -155,7 +157,7 @@ interface StoreContextType {
   submitWholesaleInquiry: (inquiryData: Omit<WholesaleInquiry, 'id' | 'createdAt' | 'status'>) => Promise<void>;
   updateWholesaleStatus: (inquiryId: string, status: WholesaleInquiry['status']) => Promise<void>;
   deleteWholesaleInquiry: (inquiryId: string) => Promise<void>;
-  signInWithGoogle: () => Promise<void>;
+  signInWithGoogle: (useRedirect?: boolean) => Promise<void>;
   signOutUser: () => Promise<void>;
   toggleWishlist: (productId: string) => void;
   addReview: (review: AddReviewPayload) => Promise<{ success: boolean; message: string }>;
@@ -172,6 +174,7 @@ interface StoreContextType {
   toggleCoupon: (code: string) => Promise<void>;
   deleteCoupon: (code: string) => Promise<void>;
   addCategory: (category: { name: string; image?: string; description?: string }) => Promise<{ success: boolean; message: string }>;
+  updateCategory: (category: CategoryItem) => Promise<{ success: boolean; message: string }>;
   deleteCategory: (categoryId: string) => Promise<{ success: boolean; message: string }>;
   addShahiMixBox: (box: ShahiMixBox) => Promise<void>;
   updateShahiMixBox: (box: ShahiMixBox) => Promise<void>;
@@ -260,8 +263,8 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
 
   const [appliedCoupon, setAppliedCoupon] = useState<Coupon | null>(null);
   const [searchQuery, setSearchQuery] = useState<string>('');
-  const [selectedProduct, setSelectedProduct] = useState<Product | null>(null);
   const [isCartOpen, setIsCartOpen] = useState<boolean>(false);
+  const [isWishlistOpen, setIsWishlistOpen] = useState<boolean>(false);
   const [isAiSommelierOpen, setIsAiSommelierOpen] = useState<boolean>(false);
   const [isAiStudioOpen, setIsAiStudioOpen] = useState<boolean>(false);
   const [isGiftWizardOpen, setIsGiftWizardOpen] = useState<boolean>(false);
@@ -380,8 +383,9 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     const initAuth = async () => {
       try {
         const { getFirebaseAuth } = await import('../firebase/config');
-        const { onAuthStateChanged } = await import('firebase/auth');
+        const { onAuthStateChanged, getRedirectResult } = await import('firebase/auth');
         const auth = await getFirebaseAuth();
+        await getRedirectResult(auth).catch(() => null);
 
         unsubAuth = onAuthStateChanged(auth, async (user) => {
           if (!mounted) return;
@@ -435,14 +439,7 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
           (revs) => setReviews(revs),
           (setts) => {
             receivedPublicSettingsSnapshot = true;
-            setSettings({
-              ...INITIAL_SETTINGS,
-              ...setts,
-              bankDetails: {
-                ...INITIAL_SETTINGS.bankDetails,
-                ...(setts.bankDetails || {}),
-              },
-            });
+            setSettings(sanitizePublicStoreSettings(setts as unknown as Record<string, unknown>, INITIAL_SETTINGS));
           },
           (cats) => setCategoriesList(cats),
           (boxes) => setShahiMixBoxes(boxes),
@@ -456,14 +453,9 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         apiRequest<{ settings?: Partial<StoreSettings> | null }>('/api/settings')
           .then((res) => {
             if (!mounted || receivedPublicSettingsSnapshot || !res?.settings) return;
-            setSettings((prev) => ({
-              ...prev,
-              ...res.settings,
-              bankDetails: {
-                ...prev.bankDetails,
-                ...(res.settings?.bankDetails || {}),
-              },
-            }));
+            setSettings((prev) =>
+              sanitizePublicStoreSettings(res.settings as unknown as Record<string, unknown>, prev)
+            );
           })
           .catch(() => {
             // Optional fallback only when PHP API is mounted
@@ -749,14 +741,14 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       id: 'all',
       name: 'All Products',
       count: products.length,
-      image: 'https://images.unsplash.com/photo-1596040033229-a9821ebd058d?auto=format&fit=crop&w=480&q=65&fm=webp',
+      image: LOCAL_FALLBACK_IMAGES.mixed,
       isSystem: true,
     },
     ...categoriesList.map((cat) => ({
       id: cat.id,
       name: cat.name,
       count: products.filter((p) => p.category === cat.id).length,
-      image: cat.image || 'https://images.unsplash.com/photo-1546548970-71785318a17b?auto=format&fit=crop&w=480&q=65&fm=webp',
+      image: cat.image || getCategoryFallbackImage(cat.id),
       description: cat.description,
       isSystem: cat.isSystem,
     })),
@@ -950,12 +942,29 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     setWholesaleInquiries((prev) => prev.filter((w) => w.id !== inquiryId));
   };
 
-  const signInWithGoogle = async () => {
+  const signInWithGoogle = async (useRedirect = false) => {
     const { getFirebaseAuth } = await import('../firebase/config');
-    const { GoogleAuthProvider, signInWithPopup } = await import('firebase/auth');
+    const { GoogleAuthProvider, signInWithPopup, signInWithRedirect } = await import('firebase/auth');
     const auth = await getFirebaseAuth();
     const provider = new GoogleAuthProvider();
-    await signInWithPopup(auth, provider);
+    provider.setCustomParameters({ prompt: 'select_account' });
+    if (useRedirect) {
+      await signInWithRedirect(auth, provider);
+      return;
+    }
+    try {
+      await signInWithPopup(auth, provider);
+    } catch (err: unknown) {
+      const code =
+        typeof err === 'object' && err !== null && 'code' in err
+          ? String((err as { code?: unknown }).code || '')
+          : '';
+      if (code === 'auth/popup-blocked' || code === 'auth/operation-not-supported-in-this-environment') {
+        await signInWithRedirect(auth, provider);
+        return;
+      }
+      throw err;
+    }
   };
 
   const signOutUser = async () => {
@@ -1006,14 +1015,9 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       body: newSettings,
     });
     if (res?.settings) {
-      setSettings((prev) => ({
-        ...prev,
-        ...res.settings,
-        bankDetails: {
-          ...prev.bankDetails,
-          ...(res.settings.bankDetails || {}),
-        },
-      }));
+      setSettings((prev) =>
+        sanitizePublicStoreSettings(res.settings as unknown as Record<string, unknown>, prev)
+      );
     }
   };
 
@@ -1148,7 +1152,7 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     const itemToSave: CategoryItem = {
       id: catId,
       name: trimmedName,
-      image: newCat.image || 'https://images.unsplash.com/photo-1546548970-71785318a17b?auto=format&fit=crop&w=480&q=65&fm=webp',
+      image: newCat.image || getCategoryFallbackImage(catId),
       description: newCat.description || 'Artisanal organic pantry category',
       isSystem: false,
     };
@@ -1165,6 +1169,34 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       return {
         success: false,
         message: err instanceof Error ? err.message : 'Failed to create category.',
+      };
+    }
+  };
+
+  const updateCategory = async (cat: CategoryItem) => {
+    const trimmedName = cat.name.trim();
+    if (!trimmedName || !cat.id.trim()) {
+      return { success: false, message: 'Valid category ID and name are required.' };
+    }
+    const itemToSave: CategoryItem = {
+      ...cat,
+      name: trimmedName,
+      image: cat.image?.trim() || getCategoryFallbackImage(cat.id),
+      description: cat.description?.trim() || 'Natural organic pantry category',
+    };
+    try {
+      const res = await apiRequest<{ category?: CategoryItem }>('/api/categories', {
+        method: 'POST',
+        requireAuth: true,
+        body: itemToSave,
+      });
+      const saved = res?.category || itemToSave;
+      setCategoriesList((prev) => prev.map((c) => (c.id === saved.id ? saved : c)));
+      return { success: true, message: `Category "${saved.name}" updated successfully.` };
+    } catch (err) {
+      return {
+        success: false,
+        message: err instanceof Error ? err.message : 'Failed to update category.',
       };
     }
   };
@@ -1289,8 +1321,8 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         settingsMigrationStatus,
         wishlist,
         searchQuery,
-        selectedProduct,
         isCartOpen,
+        isWishlistOpen,
         isAiSommelierOpen,
         isAiStudioOpen,
         isGiftWizardOpen,
@@ -1303,8 +1335,8 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         adminAuthDiagnostic,
         retryAdminVerification,
         setSearchQuery,
-        setSelectedProduct,
         setIsCartOpen,
+        setIsWishlistOpen,
         setIsAiSommelierOpen,
         setIsAiStudioOpen,
         setIsGiftWizardOpen,
@@ -1336,6 +1368,7 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         toggleCoupon,
         deleteCoupon,
         addCategory,
+        updateCategory,
         deleteCategory,
         addShahiMixBox,
         updateShahiMixBox,

@@ -23,7 +23,9 @@ interface ChatMessage {
 export const AiSommelierChat: React.FC = () => {
   const { isAiSommelierOpen, setIsAiSommelierOpen } = useStore();
 
-  const [role, setRole] = useState<'nutritionist' | 'dietary_analyst' | 'quick_assistant'>('nutritionist');
+  const [role, setRole] = useState<'nutritionist' | 'dietary_analyst' | 'quick_assistant'>(
+    'nutritionist'
+  );
   const [input, setInput] = useState('');
   const [loading, setLoading] = useState(false);
   const messagesEndRef = useRef<HTMLDivElement>(null);
@@ -47,6 +49,17 @@ export const AiSommelierChat: React.FC = () => {
       scrollToBottom();
     }
   }, [messages, isAiSommelierOpen]);
+
+  useEffect(() => {
+    if (!isAiSommelierOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setIsAiSommelierOpen(false);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [isAiSommelierOpen, setIsAiSommelierOpen]);
 
   if (!isAiSommelierOpen) return null;
 
@@ -91,12 +104,13 @@ export const AiSommelierChat: React.FC = () => {
       };
 
       setMessages((prev) => [...prev, assistantMsg]);
-    } catch (err: any) {
+    } catch (err: unknown) {
       console.error(err);
+      const errText = err instanceof Error ? err.message : 'Unable to connect right now.';
       const errorMsg: ChatMessage = {
         id: `err-${Date.now()}`,
         role: 'assistant',
-        content: `I apologize, I encountered a brief connection error: ${err.message}. Please try asking again.`,
+        content: `I apologize, I encountered a brief connection error: ${errText}. Please try asking again.`,
         timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
       };
       setMessages((prev) => [...prev, errorMsg]);
@@ -111,13 +125,13 @@ export const AiSommelierChat: React.FC = () => {
     let modelTag = '';
 
     if (newRole === 'nutritionist') {
-      intro = `Switched to **Hakim Daniyal** (General Nutrition & Mountain Sourcing). Powered by **gemini-2.5-flash**. Ask about traditional uses, morning vitality, or Kashmiri Mamra almond oil content.`;
+      intro = `Switched to Hakim Daniyal (General Nutrition & Mountain Sourcing). Ask about traditional uses, morning vitality, or Kashmiri Mamra almond oil content.`;
       modelTag = 'gemini-2.5-flash';
     } else if (newRole === 'dietary_analyst') {
-      intro = `Switched to **Dr. Ayesha** (Clinical & Dietary Specialist). Powered by **gemini-2.5-pro** for complex nutritional analysis. Ask about glycemic index, fatty acid ratios, or gestational wellness.`;
+      intro = `Switched to Dr. Ayesha (Clinical & Dietary Specialist) for detailed nutritional analysis. Ask about glycemic index, fatty acid ratios, or prenatal wellness.`;
       modelTag = 'gemini-2.5-pro';
     } else {
-      intro = `Switched to **Eirvan Concierge** (Fast Shopping Assistant). Powered by **gemini-2.5-flash-lite** for instant answers on Pakistani shipping rates, courier tracking, and gift boxes.`;
+      intro = `Switched to Eirvan Concierge (Fast Shopping Assistant) for instant answers on Pakistani shipping rates, courier tracking, and gift boxes.`;
       modelTag = 'gemini-2.5-flash-lite';
     }
 
@@ -146,10 +160,18 @@ export const AiSommelierChat: React.FC = () => {
   };
 
   return (
-    <div className="fixed inset-0 z-50 overflow-hidden bg-[#072B47]/70 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4 md:p-6 animate-in fade-in duration-200">
-      <div className="relative w-full max-w-2xl bg-white border border-[#0A3D62]/20 rounded-2xl shadow-2xl overflow-hidden flex flex-col h-[85vh] max-h-[720px]">
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="sommelier-dialog-title"
+      onClick={(e) => {
+        if (e.target === e.currentTarget) setIsAiSommelierOpen(false);
+      }}
+      className="fixed inset-0 z-50 overflow-hidden bg-[#0A2536]/70 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4 md:p-6"
+    >
+      <div className="relative w-full max-w-2xl bg-white border border-[#E3DBCD] rounded-2xl shadow-2xl overflow-hidden flex flex-col h-[85vh] max-h-[720px]">
         {/* Header */}
-        <div className="px-5 py-4 bg-[#0A3D62] text-[#FBF9F4] flex items-center justify-between border-b border-[#072B47]">
+        <div className="px-5 py-4 bg-[#0F354D] text-[#FAF7F1] flex items-center justify-between border-b border-[#0A2536]">
           <div className="flex items-center space-x-3">
             <div className="w-10 h-10 rounded-xl bg-white p-1 flex items-center justify-center shadow-xs shrink-0">
               <img
@@ -160,14 +182,17 @@ export const AiSommelierChat: React.FC = () => {
             </div>
             <div>
               <div className="flex items-center space-x-2">
-                <h3 className="font-serif text-base tracking-wide text-white">
+                <h2
+                  id="sommelier-dialog-title"
+                  className="font-serif text-base sm:text-lg font-bold tracking-wide text-white"
+                >
                   Eirvan Nutrition Advisor
-                </h3>
-                <span className="text-[10px] font-sans font-bold uppercase tracking-wider bg-[#4E9B36] text-white px-2 py-0.5 rounded-full">
+                </h2>
+                <span className="text-[10px] font-bold uppercase tracking-wider bg-[#478A33] text-white px-2 py-0.5 rounded-md">
                   Gemini AI
                 </span>
               </div>
-              <p className="text-[11px] text-[#EEF5FA]/80 font-sans font-light">
+              <p className="text-[11px] text-[#FAF7F1]/80">
                 Mountain harvests wisdom, clinical nutrition &amp; dietary guidance
               </p>
             </div>
@@ -175,16 +200,19 @@ export const AiSommelierChat: React.FC = () => {
 
           <div className="flex items-center space-x-1">
             <button
+              type="button"
               onClick={resetChat}
-              className="p-1.5 hover:bg-white/10 text-white/70 hover:text-white transition-colors cursor-pointer rounded-lg"
+              className="p-1.5 hover:bg-white/10 text-white/75 hover:text-white transition-colors cursor-pointer rounded-lg"
+              aria-label="Reset Conversation"
               title="Reset Conversation"
             >
               <RotateCcw className="w-4 h-4" />
             </button>
             <button
+              type="button"
               onClick={() => setIsAiSommelierOpen(false)}
-              className="p-1.5 hover:bg-white/10 text-white/70 hover:text-white transition-colors cursor-pointer rounded-lg"
-              aria-label="Close"
+              className="p-1.5 hover:bg-white/10 text-white/75 hover:text-white transition-colors cursor-pointer rounded-lg"
+              aria-label="Close Nutrition Advisor"
             >
               <X className="w-5 h-5" />
             </button>
@@ -192,51 +220,54 @@ export const AiSommelierChat: React.FC = () => {
         </div>
 
         {/* Specialized Role Switcher Bar */}
-        <div className="bg-[#072B47] px-4 py-2.5 border-b border-white/10 flex items-center justify-between text-xs overflow-x-auto">
-          <span className="text-[#EEF5FA]/70 text-[11px] font-mono uppercase tracking-wider hidden sm:inline mr-2 shrink-0">
+        <div className="bg-[#0A2536] px-4 py-2.5 border-b border-white/10 flex items-center justify-between text-xs overflow-x-auto">
+          <span className="text-[#FAF7F1]/75 text-[11px] uppercase tracking-wider hidden sm:inline mr-2 shrink-0">
             Specialist:
           </span>
           <div className="flex items-center space-x-2 shrink-0">
             <button
+              type="button"
               onClick={() => handleRoleChange('nutritionist')}
               className={`px-3 py-1 text-[11px] rounded-lg tracking-wider transition-all flex items-center space-x-1.5 cursor-pointer ${
                 role === 'nutritionist'
-                  ? 'bg-[#4E9B36] text-white font-bold shadow-xs'
-                  : 'bg-white/10 text-[#EEF5FA] hover:bg-white/20'
+                  ? 'bg-[#478A33] text-white font-bold shadow-xs'
+                  : 'bg-white/10 text-[#FAF7F1] hover:bg-white/20'
               }`}
             >
-              <Sparkles className="w-3 h-3 text-[#C6842D]" />
+              <Sparkles className="w-3 h-3 text-[#B5843A]" />
               <span>Hakim Daniyal (Flash)</span>
             </button>
 
             <button
+              type="button"
               onClick={() => handleRoleChange('dietary_analyst')}
               className={`px-3 py-1 text-[11px] rounded-lg tracking-wider transition-all flex items-center space-x-1.5 cursor-pointer ${
                 role === 'dietary_analyst'
-                  ? 'bg-[#4E9B36] text-white font-bold shadow-xs'
-                  : 'bg-white/10 text-[#EEF5FA] hover:bg-white/20'
+                  ? 'bg-[#478A33] text-white font-bold shadow-xs'
+                  : 'bg-white/10 text-[#FAF7F1] hover:bg-white/20'
               }`}
             >
-              <HeartPulse className="w-3 h-3 text-[#C6842D]" />
+              <HeartPulse className="w-3 h-3 text-[#B5843A]" />
               <span>Dr. Ayesha (Pro)</span>
             </button>
 
             <button
+              type="button"
               onClick={() => handleRoleChange('quick_assistant')}
               className={`px-3 py-1 text-[11px] rounded-lg tracking-wider transition-all flex items-center space-x-1.5 cursor-pointer ${
                 role === 'quick_assistant'
-                  ? 'bg-[#4E9B36] text-white font-bold shadow-xs'
-                  : 'bg-white/10 text-[#EEF5FA] hover:bg-white/20'
+                  ? 'bg-[#478A33] text-white font-bold shadow-xs'
+                  : 'bg-white/10 text-[#FAF7F1] hover:bg-white/20'
               }`}
             >
-              <Zap className="w-3 h-3 text-[#C6842D]" />
+              <Zap className="w-3 h-3 text-[#B5843A]" />
               <span>Concierge (Lite)</span>
             </button>
           </div>
         </div>
 
         {/* Scrollable Message Thread */}
-        <div className="flex-1 overflow-y-auto p-4 sm:p-5 space-y-4 bg-[#FBF9F4]">
+        <div className="flex-1 overflow-y-auto p-4 sm:p-5 space-y-4 bg-[#FAF7F1]">
           {messages.map((m) => {
             const isUser = m.role === 'user';
             return (
@@ -247,10 +278,8 @@ export const AiSommelierChat: React.FC = () => {
                 }`}
               >
                 <div
-                  className={`w-7 h-7 rounded-full flex items-center justify-center shrink-0 text-xs font-mono shadow-2xs ${
-                    isUser
-                      ? 'bg-[#0A3D62] text-white'
-                      : 'bg-[#4E9B36] text-white'
+                  className={`w-7 h-7 rounded-lg flex items-center justify-center shrink-0 text-xs shadow-2xs ${
+                    isUser ? 'bg-[#0F354D] text-white' : 'bg-[#478A33] text-white'
                   }`}
                 >
                   {isUser ? <User className="w-3.5 h-3.5" /> : <Bot className="w-3.5 h-3.5" />}
@@ -259,15 +288,15 @@ export const AiSommelierChat: React.FC = () => {
                 <div
                   className={`max-w-[82%] sm:max-w-[75%] p-4 text-xs sm:text-sm leading-relaxed rounded-2xl ${
                     isUser
-                      ? 'bg-[#0A3D62] text-[#FBF9F4] rounded-tr-xs'
-                      : 'bg-white text-[#15222E] border border-[#0A3D62]/10 shadow-xs rounded-tl-xs'
+                      ? 'bg-[#0F354D] text-[#FAF7F1] rounded-tr-xs'
+                      : 'bg-white text-[#15222E] border border-[#E3DBCD] shadow-xs rounded-tl-xs'
                   }`}
                 >
                   <div className="whitespace-pre-line font-normal">{m.content}</div>
 
                   <div
-                    className={`mt-2 flex items-center justify-between text-[10px] font-mono ${
-                      isUser ? 'text-white/60' : 'text-[#15222E]/50'
+                    className={`mt-2 flex items-center justify-between text-[10px] tabular-nums ${
+                      isUser ? 'text-white/65' : 'text-[#526372]'
                     }`}
                   >
                     <span>{m.timestamp}</span>
@@ -284,14 +313,11 @@ export const AiSommelierChat: React.FC = () => {
 
           {loading && (
             <div className="flex items-center space-x-2.5">
-              <div className="w-7 h-7 rounded-full bg-[#4E9B36] text-white flex items-center justify-center">
+              <div className="w-7 h-7 rounded-lg bg-[#478A33] text-white flex items-center justify-center">
                 <Bot className="w-3.5 h-3.5" />
               </div>
-              <div className="bg-white border border-[#0A3D62]/15 rounded-2xl p-3 flex items-center space-x-2">
-                <div className="w-2 h-2 rounded-full bg-[#0A3D62] animate-bounce" />
-                <div className="w-2 h-2 rounded-full bg-[#4E9B36] animate-bounce delay-150" />
-                <div className="w-2 h-2 rounded-full bg-[#C6842D] animate-bounce delay-300" />
-                <span className="text-xs text-[#15222E]/60 font-sans ml-1">Analyzing botanical nutrients...</span>
+              <div className="bg-white border border-[#E3DBCD] rounded-2xl px-4 py-3 flex items-center space-x-2">
+                <span className="text-xs text-[#526372]">Analyzing botanical nutrients...</span>
               </div>
             </div>
           )}
@@ -299,13 +325,14 @@ export const AiSommelierChat: React.FC = () => {
           <div ref={messagesEndRef} />
         </div>
 
-        {/* Suggested Quick Prompt Chips */}
-        <div className="px-4 py-2 bg-white border-t border-[#0A3D62]/10 flex items-center space-x-2 overflow-x-auto">
+        {/* Suggested Quick Prompts */}
+        <div className="px-4 py-2 bg-white border-t border-[#E3DBCD] flex items-center space-x-2 overflow-x-auto">
           {quickPrompts.map((qp, idx) => (
             <button
               key={idx}
+              type="button"
               onClick={() => handleSend(qp)}
-              className="text-[11px] rounded-full px-3 py-1 bg-[#EEF5FA] hover:bg-[#0A3D62]/10 text-[#0A3D62] whitespace-nowrap shrink-0 border border-[#0A3D62]/15 transition-colors cursor-pointer font-medium"
+              className="text-[11px] rounded-lg px-3 py-1.5 bg-[#FAF7F1] hover:bg-[#F1ECE2] text-[#0F354D] whitespace-nowrap shrink-0 border border-[#E3DBCD] transition-colors cursor-pointer font-medium"
             >
               {qp}
             </button>
@@ -318,9 +345,13 @@ export const AiSommelierChat: React.FC = () => {
             e.preventDefault();
             handleSend();
           }}
-          className="p-3 bg-white border-t border-[#0A3D62]/10 flex items-center space-x-2"
+          className="p-3 bg-white border-t border-[#E3DBCD] flex items-center space-x-2"
         >
+          <label htmlFor="sommelier-chat-input" className="sr-only">
+            Ask a nutrition or product question
+          </label>
           <input
+            id="sommelier-chat-input"
             type="text"
             value={input}
             onChange={(e) => setInput(e.target.value)}
@@ -331,12 +362,12 @@ export const AiSommelierChat: React.FC = () => {
                 ? 'Eirvan Concierge (Shipping & Orders)'
                 : 'Hakim Daniyal (Nutrition & Harvest)'
             }...`}
-            className="flex-1 bg-[#FBF9F4] border border-[#0A3D62]/15 rounded-xl text-xs sm:text-sm px-4 py-2.5 text-[#15222E] focus:outline-hidden focus:border-[#0A3D62]"
+            className="flex-1 bg-[#FAF7F1] border border-[#E3DBCD] rounded-xl text-xs sm:text-sm px-4 py-2.5 text-[#15222E] focus:outline-hidden focus:border-[#0F354D]"
           />
           <button
             type="submit"
             disabled={!input.trim() || loading}
-            className="p-2.5 bg-[#0A3D62] hover:bg-[#072B47] text-white rounded-xl disabled:opacity-40 transition-colors cursor-pointer shadow-xs"
+            className="p-2.5 bg-[#0F354D] hover:bg-[#0A2536] text-white rounded-xl disabled:opacity-40 transition-colors cursor-pointer shadow-xs"
             aria-label="Send message"
           >
             <Send className="w-4 h-4" />

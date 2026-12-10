@@ -137,6 +137,11 @@ final class GeminiService
 
     private function callGemini(string $model, array $payload, int $timeout = 25): array
     {
+        if (!extension_loaded('curl')) {
+            $this->logger->error('missing_php_extension', ['extension' => 'curl']);
+            throw new RuntimeException('Server cURL extension is unavailable.');
+        }
+
         $url = sprintf(
             'https://generativelanguage.googleapis.com/v1beta/models/%s:generateContent',
             rawurlencode($model)
@@ -159,7 +164,7 @@ final class GeminiService
 
         $raw = curl_exec($ch);
         $status = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE);
-        curl_close($ch);
+        unset($ch);
 
         if ($raw === false) {
             $this->logger->error('gemini_network_error', ['model' => $model]);

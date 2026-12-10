@@ -5,12 +5,12 @@
   "type": "module",
   "scripts": {
     "dev": "tsx server.ts",
-    "build": "vite build",
+    "build": "node scripts/build-production.mjs",
     "start": "tsx server.ts",
     "preview": "vite preview",
-    "clean": "rm -rf dist server.js",
+    "clean": "node -e \"for (const p of ['dist', 'server.js']) require('node:fs').rmSync(p, { recursive: true, force: true });\"",
     "lint": "tsc --noEmit",
-    "build:ionos": "vite build && node scripts/package-ionos.mjs"
+    "build:ionos": "node scripts/build-production.mjs && node scripts/package-ionos.mjs"
   },
   "dependencies": {
     "@google/genai": "3.7.0",

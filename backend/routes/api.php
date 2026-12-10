@@ -17,9 +17,19 @@ return static function (array $container): void {
     }
     $route = '/' . trim($route, '/');
 
-    // Parse JSON input for write requests (bounded to 512KB)
+    // Parse JSON input for write requests (bounded to 512KB), skipping raw JSON read for multipart image uploads
     $input = [];
-    if (in_array($method, ['POST', 'PUT', 'PATCH'], true)) {
+    $contentType = strtolower((string) ($_SERVER['CONTENT_TYPE'] ?? ''));
+    $isMultipart = str_starts_with($contentType, 'multipart/form-data');
+
+    if ($isMultipart) {
+        $contentLength = (int) ($_SERVER['CONTENT_LENGTH'] ?? 0);
+        if ($contentLength > 6_291_456) {
+            http_response_code(413);
+            echo json_encode(['success' => false, 'error' => 'Uploaded media payload exceeds 6 MB limit.']);
+            return;
+        }
+    } elseif (in_array($method, ['POST', 'PUT', 'PATCH'], true)) {
         $contentLength = (int) ($_SERVER['CONTENT_LENGTH'] ?? 0);
         if ($contentLength > 524288) {
             http_response_code(413);
@@ -102,6 +112,16 @@ return static function (array $container): void {
     }
     if ($method === 'DELETE' && preg_match('#^/categories/([a-zA-Z0-9_\-]+)$#', $route, $m)) {
         $send($container['products']->deleteCategoryAdmin($m[1]));
+        return;
+    }
+
+    // Admin Media Uploads (IONOS webspace storage)
+    if ($method === 'POST' && $route === '/media/products') {
+        $send($container['media']->uploadProductImage());
+        return;
+    }
+    if (($method === 'POST' && $route === '/media/products/delete') || ($method === 'DELETE' && $route === '/media/products')) {
+        $send($container['media']->deleteProductImageAdmin($input));
         return;
     }
 

@@ -6,6 +6,7 @@ import {
   INITIAL_SETTINGS,
   INITIAL_PRIVATE_SETTINGS,
 } from './src/data/mockData';
+import { sanitizePublicStoreSettings } from './src/utils/storeSettings';
 
 export interface PreviewApiDeps {
   projectId: string;
@@ -254,12 +255,20 @@ export function registerPreviewApiRoutes(app: Express, deps: PreviewApiDeps): vo
     }
   }
 
-  function filterPublicSettings(raw: Record<string, any> | null) {
-    if (!raw) return null;
+  function filterPublicSettings(raw: Record<string, any> | null, withCanonicalFallback = false) {
+    if (!raw && !withCanonicalFallback) return null;
+    const source = withCanonicalFallback
+      ? sanitizePublicStoreSettings(raw || undefined, INITIAL_SETTINGS)
+      : raw || {};
     const out: Record<string, any> = {};
     for (const key of PUBLIC_SETTINGS_FIELDS) {
-      if (key in raw && raw[key] !== undefined) {
-        out[key] = raw[key];
+      if (key in source && (source as Record<string, any>)[key] !== undefined) {
+        if (key === 'bankDetails' && (source as Record<string, any>).bankDetails && typeof (source as Record<string, any>).bankDetails === 'object') {
+          const { raastId: _omittedRaastId, ...publicBank } = (source as Record<string, any>).bankDetails;
+          out.bankDetails = publicBank;
+        } else {
+          out[key] = (source as Record<string, any>)[key];
+        }
       }
     }
     return out;
@@ -321,7 +330,7 @@ export function registerPreviewApiRoutes(app: Express, deps: PreviewApiDeps): vo
       if (!doc) {
         doc = await fsGet('settings', 'main');
       }
-      return res.json({ success: true, settings: filterPublicSettings(doc) });
+      return res.json({ success: true, settings: filterPublicSettings(doc, true) });
     } catch (err: any) {
       return res.status(500).json({ success: false, error: err?.message || 'Unable to load settings.' });
     }
@@ -340,7 +349,7 @@ export function registerPreviewApiRoutes(app: Express, deps: PreviewApiDeps): vo
       const existing = (await fsGet('settings', 'main', admin.token)) || { ...INITIAL_SETTINGS };
       const merged = { ...existing, ...patch };
       await fsSet('settings', 'main', merged, admin.token);
-      return res.json({ success: true, settings: filterPublicSettings(merged) });
+      return res.json({ success: true, settings: filterPublicSettings(merged, true) });
     } catch (err: any) {
       return res.status(err?.statusCode || 500).json({
         success: false,

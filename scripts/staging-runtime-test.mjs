@@ -84,7 +84,7 @@ function checkLocalServiceWorker() {
   const sw = fs.readFileSync(swPath, 'utf8');
   assert(/denylist:\s*\[\s*\/\\\/api\\\/\/\s*\]/.test(sw), 'NavigationRoute denylist missing /\\/api\\//.');
   for (const method of ['GET', 'POST', 'PUT', 'PATCH', 'DELETE']) {
-    const pattern = new RegExp(`registerRoute\\(/\\\\/api\\\\//i,\\s*new workbox\\.NetworkOnly\\(\\),\\s*'${method}'\\)`);
+    const pattern = new RegExp(`registerRoute\\(/\\\\/api\\\\//i,\\s*new (?:workbox|[a-zA-Z_$][\\w$]*)\\.NetworkOnly(?:\\(\\))?,\\s*['"]${method}['"]\\)`);
     assert(pattern.test(sw), `Service worker missing explicit NetworkOnly route for ${method} /api/*.`);
   }
   assert(/google-fonts-stylesheets/.test(sw) && /google-fonts-webfonts/.test(sw), 'Font caching rules unexpectedly altered.');

@@ -1,4 +1,5 @@
 import { Product, StoreSettings, PrivateStoreSettings, Coupon, CustomerReview, BlogPost, CategoryItem, ShahiMixBox, ShahiMixIngredient, UnboxingReview } from '../types';
+import { AUTHORITATIVE_CONTACT } from '../utils/storeSettings';
 
 export const INITIAL_UNBOXING_REVIEWS: UnboxingReview[] = [
   {
@@ -19,7 +20,7 @@ export const INITIAL_UNBOXING_REVIEWS: UnboxingReview[] = [
     city: 'Islamabad',
     rating: 5,
     productName: 'Kashmiri Mamra Almonds (AAA)',
-    unboxingPhoto: 'https://images.unsplash.com/photo-1508746829417-e6f548d8d6ed?auto=format&fit=crop&w=600&q=80',
+    unboxingPhoto: '/assets/images/kashmiri_mamra_almonds_1796730536864.jpg',
     comment: 'Crack test proved 100% natural essential oils. The custom calligraphy card inside was a beautiful touch for our family gift.',
     date: '3 days ago',
     verifiedBuyer: true,
@@ -31,7 +32,7 @@ export const INITIAL_UNBOXING_REVIEWS: UnboxingReview[] = [
     city: 'Karachi, Sindh',
     rating: 5,
     productName: 'Chiniot Handcrafted Pinewood Chest',
-    unboxingPhoto: 'https://images.unsplash.com/photo-1513519245088-0e12902e5a38?auto=format&fit=crop&w=600&q=80',
+    unboxingPhoto: '/assets/images/pinewood_gift_chest_1796730537579.jpg',
     comment: 'Delivered in Karachi within 36 hours. Solid pinewood construction with brass latch. Exceptional quality dry fruits.',
     date: '5 days ago',
     verifiedBuyer: true,
@@ -68,7 +69,7 @@ export const INITIAL_SHAHI_MIX_BOXES: ShahiMixBox[] = [
     name: 'Chiniot Handcrafted Pinewood Chest',
     capacity: 4,
     basePrice: 1850,
-    image: 'https://images.unsplash.com/photo-1513519245088-0e12902e5a38?auto=format&fit=crop&w=480&q=65&fm=webp',
+    image: '/assets/images/pinewood_gift_chest_1796730537579.jpg',
     description: 'Natural seasoned pinewood with antique brass latch & fitted cradles.',
     inStock: true,
     inventoryPolicy: 'tracked',
@@ -79,7 +80,7 @@ export const INITIAL_SHAHI_MIX_BOXES: ShahiMixBox[] = [
     name: 'Zamarrud Emerald Velvet 6-Partition Tray',
     capacity: 6,
     basePrice: 2400,
-    image: 'https://images.unsplash.com/photo-1549465220-1a8b9238cd48?auto=format&fit=crop&w=480&q=65&fm=webp',
+    image: '/assets/images/luxury_olive_gift_box_1794054054136.webp',
     description: 'Deep forest green velvet with gold zari border and clear acrylic protective lid.',
     inStock: true,
     inventoryPolicy: 'tracked',
@@ -91,7 +92,7 @@ export const INITIAL_SHAHI_MIX_INGREDIENTS: ShahiMixIngredient[] = [
   {
     id: 'ing-mamra',
     name: 'Kashmiri Mamra Almonds (AAA)',
-    image: 'https://images.unsplash.com/photo-1508746829417-e6f548d8d6ed?auto=format&fit=crop&w=400&q=80',
+    image: '/assets/images/kashmiri_mamra_almonds_1796730536864.jpg',
     inStock: true,
     inventoryPolicy: 'tracked',
     stockGrams: 10000,
@@ -108,7 +109,7 @@ export const INITIAL_SHAHI_MIX_INGREDIENTS: ShahiMixIngredient[] = [
   {
     id: 'ing-chilgoza',
     name: 'Balochistan Roasted Pine Nuts (Chilgoza)',
-    image: 'https://images.unsplash.com/photo-1574545488652-2a97d6b6c387?auto=format&fit=crop&w=400&q=80',
+    image: '/assets/images/balochistan_chilgoza_pines_1796730537283.jpg',
     inStock: true,
     inventoryPolicy: 'tracked',
     stockGrams: 10000,
@@ -125,7 +126,7 @@ export const INITIAL_SHAHI_MIX_INGREDIENTS: ShahiMixIngredient[] = [
   {
     id: 'ing-walnut',
     name: 'Gilgit Snow White Walnuts',
-    image: 'https://images.unsplash.com/photo-1563861826100-9cb868fdbe1c?auto=format&fit=crop&w=400&q=80',
+    image: '/assets/images/gilgit_walnut_kernels_1796730537329.jpg',
     inStock: true,
     inventoryPolicy: 'tracked',
     stockGrams: 10000,
@@ -142,7 +143,7 @@ export const INITIAL_SHAHI_MIX_INGREDIENTS: ShahiMixIngredient[] = [
   {
     id: 'ing-cashew',
     name: 'Jumbo Roasted Cashews W180',
-    image: 'https://images.unsplash.com/photo-1536591375315-1b83681403bf?auto=format&fit=crop&w=400&q=80',
+    image: '/assets/images/cashews_pistachios_roast_1796730538608.jpg',
     inStock: true,
     inventoryPolicy: 'tracked',
     stockGrams: 10000,
@@ -159,7 +160,7 @@ export const INITIAL_SHAHI_MIX_INGREDIENTS: ShahiMixIngredient[] = [
   {
     id: 'ing-ajwa',
     name: 'Ajwa Al-Madinah VIP Dates',
-    image: 'https://images.unsplash.com/photo-1598030304671-5aa1d6f21128?auto=format&fit=crop&w=400&q=80',
+    image: '/assets/images/madinah_ajwa_dates_1796730537259.jpg',
     inStock: true,
     inventoryPolicy: 'tracked',
     stockGrams: 10000,
@@ -176,7 +177,7 @@ export const INITIAL_SHAHI_MIX_INGREDIENTS: ShahiMixIngredient[] = [
   {
     id: 'ing-pistachio',
     name: 'Peshawari Salted Roasted Pistachios',
-    image: 'https://images.unsplash.com/photo-1546548970-71785318a17b?auto=format&fit=crop&w=400&q=80',
+    image: '/assets/images/cashews_pistachios_roast_1796730538608.jpg',
     inStock: true,
     inventoryPolicy: 'tracked',
     stockGrams: 10000,
@@ -196,55 +197,55 @@ export const INITIAL_CATEGORIES: CategoryItem[] = [
   {
     id: 'mixed',
     name: 'Mixed Dry Fruits',
-    image: 'https://images.unsplash.com/photo-1546548970-71785318a17b?auto=format&fit=crop&w=480&q=65&fm=webp',
+    image: '/assets/images/hero_mediterranean_pantry_1794054052086.webp',
     description: 'Artisanal roasted & raw mixed nut blends',
     isSystem: true,
   },
   {
     id: 'nuts',
     name: 'Premium Nuts',
-    image: 'https://images.unsplash.com/photo-1508746829417-e6f548d8d6ed?auto=format&fit=crop&w=480&q=65&fm=webp',
+    image: '/assets/images/kashmiri_mamra_almonds_1796730536864.jpg',
     description: 'Single-origin pine nuts, almonds & walnuts',
     isSystem: true,
   },
   {
     id: 'powders',
     name: 'Dry Fruit Powders',
-    image: 'https://images.unsplash.com/photo-1544816155-12df9643f363?auto=format&fit=crop&w=480&q=65&fm=webp',
+    image: '/assets/images/dry_fruit_powders_culinary_1794054053020.webp',
     description: 'Cold stone-ground nutrient boosters',
     isSystem: true,
   },
   {
     id: 'dates-raisins',
     name: 'Dates & Raisins',
-    image: 'https://images.unsplash.com/photo-1598030304671-5aa1d6f21128?auto=format&fit=crop&w=480&q=65&fm=webp',
+    image: '/assets/images/madinah_ajwa_dates_1796730537259.jpg',
     description: 'Ajwa, Amber dates and green raisins',
     isSystem: true,
   },
   {
     id: 'gift-boxes',
     name: 'Luxury Gift Boxes',
-    image: 'https://images.unsplash.com/photo-1513519245088-0e12902e5a38?auto=format&fit=crop&w=480&q=65&fm=webp',
+    image: '/assets/images/luxury_olive_gift_box_1794054054136.webp',
     description: 'Velvet tins & wooden gift collections',
     isSystem: true,
   },
 ];
 
 export const INITIAL_SETTINGS: StoreSettings = {
-  storeName: 'Eirvan Foods®',
+  storeName: 'Eirvan Foods',
   tagline: 'Natural Goodness • Better Tomorrow',
-  contactPhone: '+92 317 6369458',
-  whatsappNumber: '+92 317 6369458',
-  contactEmail: 'eirvanfoods@gmail.com',
+  contactPhone: AUTHORITATIVE_CONTACT.phone,
+  whatsappNumber: AUTHORITATIVE_CONTACT.whatsapp,
+  contactEmail: AUTHORITATIVE_CONTACT.email,
   freeShippingThreshold: 3500, // PKR
   standardShippingRate: 250, // PKR
   codEnabled: true,
   bankDetails: {
-    bankName: 'Meezan Bank Limited (Islamic Banking)',
-    accountTitle: 'Eirvan Foods (Pvt) Ltd',
+    bankName: 'Meezan Bank',
+    accountTitle: 'Eirvan Foods',
     accountNumber: '02310104829101',
     iban: 'PK45MEZN0002310104829101',
-    raastId: '03176369458',
+    raastId: '',
   },
   announcementBarMessage: '🚚 Nationwide Delivery Across Pakistan • FREE Shipping on Orders Over Rs. 3,500 • Fresh 2026 Winter Harvest',
   announcementActive: true,
@@ -306,11 +307,11 @@ export const INITIAL_PRODUCTS: Product[] = [
     origin: 'Kashmir, Gilgit & Balochistan Harvest',
     packaging: 'Airtight Matte Gold Tin with Oxygen Absorber',
     shelfLife: '12 Months in airtight container',
-    imageUrl: 'https://images.unsplash.com/photo-1596040033229-a9821ebd058d?auto=format&fit=crop&w=480&q=65&fm=webp',
+    imageUrl: '/assets/images/hero_mediterranean_pantry_1794054052086.webp',
     galleryImages: [
-      'https://images.unsplash.com/photo-1596040033229-a9821ebd058d?auto=format&fit=crop&w=480&q=65&fm=webp',
-      'https://images.unsplash.com/photo-1536591375315-1b83681403bf?auto=format&fit=crop&w=480&q=65&fm=webp',
-      'https://images.unsplash.com/photo-1508746829417-e6f548d8d6ed?auto=format&fit=crop&w=480&q=65&fm=webp',
+      '/assets/images/hero_mediterranean_pantry_1794054052086.webp',
+      '/assets/images/cashews_pistachios_roast_1796730538608.jpg',
+      '/assets/images/kashmiri_mamra_almonds_1796730536864.jpg',
     ],
     variants: [
       { id: 'v1-1', weight: '250g', sku: 'ZDS-MX-250', price: 1650, salePrice: 1499, stock: 45 },
@@ -350,10 +351,10 @@ export const INITIAL_PRODUCTS: Product[] = [
     origin: 'Gilgit-Baltistan & Swat Valley',
     packaging: 'Vacuum Sealed Resealable Matte Pouch',
     shelfLife: '9 Months',
-    imageUrl: 'https://images.unsplash.com/photo-1546548970-71785318a17b?auto=format&fit=crop&w=480&q=65&fm=webp',
+    imageUrl: '/assets/images/hero_mediterranean_pantry_1794054052086.webp',
     galleryImages: [
-      'https://images.unsplash.com/photo-1546548970-71785318a17b?auto=format&fit=crop&w=480&q=65&fm=webp',
-      'https://images.unsplash.com/photo-1508746829417-e6f548d8d6ed?auto=format&fit=crop&w=480&q=65&fm=webp',
+      '/assets/images/hero_mediterranean_pantry_1794054052086.webp',
+      '/assets/images/kashmiri_mamra_almonds_1796730536864.jpg',
     ],
     variants: [
       { id: 'v2-1', weight: '250g', sku: 'ZDS-DIA-250', price: 1450, salePrice: 1350, stock: 38 },
@@ -394,10 +395,10 @@ export const INITIAL_PRODUCTS: Product[] = [
     origin: 'Kashmir Valley Organic Orchards',
     packaging: 'Airtight Glass Jar with Brass Clip & Seal',
     shelfLife: '12 Months',
-    imageUrl: 'https://images.unsplash.com/photo-1508746829417-e6f548d8d6ed?auto=format&fit=crop&w=480&q=65&fm=webp',
+    imageUrl: '/assets/images/kashmiri_mamra_almonds_1796730536864.jpg',
     galleryImages: [
-      'https://images.unsplash.com/photo-1508746829417-e6f548d8d6ed?auto=format&fit=crop&w=480&q=65&fm=webp',
-      'https://images.unsplash.com/photo-1563861826100-9cb868fdbe1c?auto=format&fit=crop&w=480&q=65&fm=webp',
+      '/assets/images/kashmiri_mamra_almonds_1796730536864.jpg',
+      '/assets/images/gilgit_walnut_kernels_1796730537329.jpg',
     ],
     variants: [
       { id: 'v3-1', weight: '250g', sku: 'ZDS-ALM-250', price: 2400, salePrice: 2190, stock: 60 },
@@ -437,10 +438,10 @@ export const INITIAL_PRODUCTS: Product[] = [
     origin: 'Hunza & Skardu Valley, Gilgit-Baltistan',
     packaging: 'Nitrogen-Flushed Vacuum Sealed Foil Pack',
     shelfLife: '8 Months (refrigeration recommended in summer)',
-    imageUrl: 'https://images.unsplash.com/photo-1563861826100-9cb868fdbe1c?auto=format&fit=crop&w=480&q=65&fm=webp',
+    imageUrl: '/assets/images/gilgit_walnut_kernels_1796730537329.jpg',
     galleryImages: [
-      'https://images.unsplash.com/photo-1563861826100-9cb868fdbe1c?auto=format&fit=crop&w=480&q=65&fm=webp',
-      'https://images.unsplash.com/photo-1596040033229-a9821ebd058d?auto=format&fit=crop&w=480&q=65&fm=webp',
+      '/assets/images/gilgit_walnut_kernels_1796730537329.jpg',
+      '/assets/images/hero_mediterranean_pantry_1794054052086.webp',
     ],
     variants: [
       { id: 'v4-1', weight: '250g', sku: 'ZDS-WAL-250', price: 1750, salePrice: 1599, stock: 50 },
@@ -480,9 +481,9 @@ export const INITIAL_PRODUCTS: Product[] = [
     origin: 'Premium Grade Imported & Artisan Himalayan Roasted in Lahore',
     packaging: 'Airtight Matte Pouch with Zip-lock',
     shelfLife: '10 Months',
-    imageUrl: 'https://images.unsplash.com/photo-1536591375315-1b83681403bf?auto=format&fit=crop&w=480&q=65&fm=webp',
+    imageUrl: '/assets/images/cashews_pistachios_roast_1796730538608.jpg',
     galleryImages: [
-      'https://images.unsplash.com/photo-1536591375315-1b83681403bf?auto=format&fit=crop&w=480&q=65&fm=webp',
+      '/assets/images/cashews_pistachios_roast_1796730538608.jpg',
     ],
     variants: [
       { id: 'v5-1', weight: '250g', sku: 'ZDS-CSH-250', price: 1850, salePrice: 1699, stock: 40 },
@@ -522,9 +523,9 @@ export const INITIAL_PRODUCTS: Product[] = [
     origin: 'Zhob & Koh-e-Suleiman, Balochistan',
     packaging: 'Luxury Cloth Bag in Velvet Gift Carton',
     shelfLife: '6 Months',
-    imageUrl: 'https://images.unsplash.com/photo-1574545488652-2a97d6b6c387?auto=format&fit=crop&w=480&q=65&fm=webp',
+    imageUrl: '/assets/images/balochistan_chilgoza_pines_1796730537283.jpg',
     galleryImages: [
-      'https://images.unsplash.com/photo-1574545488652-2a97d6b6c387?auto=format&fit=crop&w=480&q=65&fm=webp',
+      '/assets/images/balochistan_chilgoza_pines_1796730537283.jpg',
     ],
     variants: [
       { id: 'v6-1', weight: '250g', sku: 'ZDS-CHL-250', price: 4500, salePrice: 4200, stock: 25 },
@@ -565,9 +566,9 @@ export const INITIAL_PRODUCTS: Product[] = [
     origin: 'Handmade in Lahore with Desi Ingredients',
     packaging: 'Amber Glass Mason Jar with Bamboo Lid',
     shelfLife: '6 Months',
-    imageUrl: 'https://images.unsplash.com/photo-1544816155-12df9643f363?auto=format&fit=crop&w=480&q=65&fm=webp',
+    imageUrl: '/assets/images/dry_fruit_powders_culinary_1794054053020.webp',
     galleryImages: [
-      'https://images.unsplash.com/photo-1544816155-12df9643f363?auto=format&fit=crop&w=480&q=65&fm=webp',
+      '/assets/images/dry_fruit_powders_culinary_1794054053020.webp',
     ],
     variants: [
       { id: 'v7-1', weight: '250g', sku: 'ZDS-PAN-250', price: 1950, salePrice: 1799, stock: 40 },
@@ -604,12 +605,13 @@ export const INITIAL_PRODUCTS: Product[] = [
     categoryLabel: 'Dry Fruit Powders',
     shortDescription: '100% fine ground blanched Kashmiri almonds, walnuts, lotus seeds (makhana) & saffron. Zero sugar, zero preservatives.',
     description: 'Specially micro-milled to dissolve seamlessly into baby cereals, porridges, purees, kheer, or milk without risk of choking. Formulated for developing infants (8+ months) and growing toddlers to supply essential DHA precursors and bone-building minerals.',
-    origin: 'Sterilized and Lab Tested in Punjab Food Authority standards',
+    origin: 'Sterilized and Lab Tested under Hygienic Food-Grade Standards',
     packaging: 'BPA-Free Vacuum Sealed Container',
     shelfLife: '8 Months',
-    imageUrl: 'https://images.unsplash.com/photo-1505253758473-96b46deae2cd?auto=format&fit=crop&w=480&q=65&fm=webp',
+    imageUrl: '/assets/images/dry_fruit_powders_culinary_1794054053020.webp',
     galleryImages: [
-      'https://images.unsplash.com/photo-1505253758473-96b46deae2cd?auto=format&fit=crop&w=480&q=65&fm=webp',
+      '/assets/images/dry_fruit_powders_culinary_1794054053020.webp',
+      '/assets/images/kashmiri_mamra_almonds_1796730536864.jpg',
     ],
     variants: [
       { id: 'v8-1', weight: '100g', sku: 'ZDS-BBY-100', price: 750, stock: 45 },
@@ -650,9 +652,9 @@ export const INITIAL_PRODUCTS: Product[] = [
     origin: 'Madinah Al-Munawwarah, Kingdom of Saudi Arabia',
     packaging: 'Laser-Etched Keepsake Gift Box with Velvet Lining',
     shelfLife: '12 Months',
-    imageUrl: 'https://images.unsplash.com/photo-1598030304671-5aa1d6f21128?auto=format&fit=crop&w=480&q=65&fm=webp',
+    imageUrl: '/assets/images/madinah_ajwa_dates_1796730537259.jpg',
     galleryImages: [
-      'https://images.unsplash.com/photo-1598030304671-5aa1d6f21128?auto=format&fit=crop&w=480&q=65&fm=webp',
+      '/assets/images/madinah_ajwa_dates_1796730537259.jpg',
     ],
     variants: [
       { id: 'v9-1', weight: '250g', sku: 'ZDS-AJW-250', price: 1400, salePrice: 1250, stock: 55 },
@@ -692,9 +694,9 @@ export const INITIAL_PRODUCTS: Product[] = [
     origin: 'Kandahar & Chaman Border Orchards',
     packaging: 'Airtight Transparent Food-Grade Jar',
     shelfLife: '12 Months',
-    imageUrl: 'https://images.unsplash.com/photo-1590483736622-39da86788790?auto=format&fit=crop&w=480&q=65&fm=webp',
+    imageUrl: '/assets/images/editorial_brand_story_1794054052483.webp',
     galleryImages: [
-      'https://images.unsplash.com/photo-1590483736622-39da86788790?auto=format&fit=crop&w=480&q=65&fm=webp',
+      '/assets/images/editorial_brand_story_1794054052483.webp',
     ],
     variants: [
       { id: 'v10-1', weight: '250g', sku: 'ZDS-SUN-250', price: 750, stock: 50 },
@@ -735,9 +737,9 @@ export const INITIAL_PRODUCTS: Product[] = [
     origin: 'Crafted by Master Artisans in Chiniot & Lahore',
     packaging: 'Solid Pine Chest inside Gold-Embossed Outer Sleeve',
     shelfLife: '12 Months',
-    imageUrl: 'https://images.unsplash.com/photo-1513519245088-0e12902e5a38?auto=format&fit=crop&w=480&q=65&fm=webp',
+    imageUrl: '/assets/images/pinewood_gift_chest_1796730537579.jpg',
     galleryImages: [
-      'https://images.unsplash.com/photo-1513519245088-0e12902e5a38?auto=format&fit=crop&w=480&q=65&fm=webp',
+      '/assets/images/pinewood_gift_chest_1796730537579.jpg',
     ],
     variants: [
       { id: 'v11-1', weight: '800g Total', sku: 'ZDS-GIFT-PINE', price: 6850, salePrice: 6250, stock: 15 },
@@ -775,9 +777,9 @@ export const INITIAL_PRODUCTS: Product[] = [
     origin: 'Artisanal Hand-Upholstered in Lahore',
     packaging: 'Emerald Velvet Tray with Clear Acrylic Protection Lid',
     shelfLife: '9 Months',
-    imageUrl: 'https://images.unsplash.com/photo-1549465220-1a8b9238cd48?auto=format&fit=crop&w=480&q=65&fm=webp',
+    imageUrl: '/assets/images/luxury_olive_gift_box_1794054054136.webp',
     galleryImages: [
-      'https://images.unsplash.com/photo-1549465220-1a8b9238cd48?auto=format&fit=crop&w=480&q=65&fm=webp',
+      '/assets/images/luxury_olive_gift_box_1794054054136.webp',
     ],
     variants: [
       { id: 'v12-1', weight: '1.2kg Total', sku: 'ZDS-GIFT-EMR', price: 8900, salePrice: 8400, stock: 10 },
@@ -874,7 +876,7 @@ When you soak 7-10 Mamra almonds in water overnight, peel their skin, and consum
     author: 'Hakim Daniyal (Chief Herbalist)',
     readTime: '4 min read',
     date: 'November 4, 2026',
-    imageUrl: 'https://images.unsplash.com/photo-1508746829417-e6f548d8d6ed?auto=format&fit=crop&w=480&q=65&fm=webp',
+    imageUrl: '/assets/images/kashmiri_mamra_almonds_1796730536864.jpg',
     tags: ['Almonds', 'Brain Health', 'Nutrition', 'Kashmir'],
   },
   {
@@ -893,7 +895,7 @@ Follow these professional pantry guidelines:
     author: 'Eirvan Foods Quality Lab',
     readTime: '3 min read',
     date: 'October 29, 2026',
-    imageUrl: 'https://images.unsplash.com/photo-1596040033229-a9821ebd058d?auto=format&fit=crop&w=480&q=65&fm=webp',
+    imageUrl: '/assets/images/editorial_brand_story_1794054052483.webp',
     tags: ['Storage Tips', 'Pantry Care', 'Freshness'],
   },
   {
@@ -913,7 +915,7 @@ Enjoying 3 to 7 Ajwa dates daily during breakfast or pre-dawn Sehri offers stead
     author: 'Dr. Ayesha Siddiqa (Dietary Consultant)',
     readTime: '5 min read',
     date: 'October 18, 2026',
-    imageUrl: 'https://images.unsplash.com/photo-1598030304671-5aa1d6f21128?auto=format&fit=crop&w=480&q=65&fm=webp',
+    imageUrl: '/assets/images/madinah_ajwa_dates_1796730537259.jpg',
     tags: ['Ajwa', 'Heart Health', 'Sunnah', 'Dates'],
   },
 ];

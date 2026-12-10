@@ -1,6 +1,5 @@
 # Eirvan Foods — IONOS Apache Production Configuration
-Options -Indexes -MultiViews
-ServerSignature Off
+Options -Indexes
 
 <IfModule mod_rewrite.c>
     RewriteEngine On
@@ -9,11 +8,11 @@ ServerSignature Off
     RewriteCond %{HTTP:Authorization} ^(.*)
     RewriteRule .* - [e=HTTP_AUTHORIZATION:%1]
 
-    # Redirect www.eirvanfoods.com to canonical apex https://eirvanfoods.com
-    RewriteCond %{HTTP_HOST} ^www\.eirvanfoods\.com$ [NC]
-    RewriteRule ^ https://eirvanfoods.com%{REQUEST_URI} [L,R=301]
+    # Redirect non-www apex eirvanfoods.com to canonical https://www.eirvanfoods.com
+    RewriteCond %{HTTP_HOST} ^eirvanfoods\.com$ [NC]
+    RewriteRule ^ https://www.eirvanfoods.com%{REQUEST_URI} [L,R=301]
 
-    # Force HTTPS in production
+    # Force HTTPS in production (works directly and behind IONOS CDN / proxy)
     RewriteCond %{HTTPS} !=on
     RewriteCond %{HTTP:X-Forwarded-Proto} !https [NC]
     RewriteRule ^ https://%{HTTP_HOST}%{REQUEST_URI} [L,R=301]
@@ -48,19 +47,30 @@ ServerSignature Off
     Header always set Referrer-Policy "strict-origin-when-cross-origin"
     Header always set Permissions-Policy "camera=(), microphone=(), geolocation=()"
 
-    # Do not cache HTML SPA shell, manifest, or service worker/workbox bootstrap files
+    # Never cache HTML SPA shell, service worker, workbox chunks, or manifest (prevents CDN stale shell)
     <FilesMatch "^(?:index\.html|sw\.js|registerSW\.js|workbox-[a-f0-9]{8,}\.js|manifest\.webmanifest)$">
         Header set Cache-Control "no-cache, no-store, must-revalidate"
+        Header set CDN-Cache-Control "no-store"
         Header set Pragma "no-cache"
         Header set Expires "0"
     </FilesMatch>
 
-    # Long-term immutable cache for hashed static assets (excluding SW/workbox scripts)
-    <FilesMatch "^(?!(?:sw\.js|registerSW\.js|workbox-[a-f0-9]{8,}\.js)$).+\.(?:js|css|webp|png|jpg|jpeg|svg|woff2)$">
+    # Short revalidatable cache for SEO & AI discovery metadata files
+    <FilesMatch "^(?:robots\.txt|sitemap\.xml|llms\.txt|llms-full\.txt|ard\.json)$">
+        Header set Cache-Control "public, max-age=3600, must-revalidate"
+    </FilesMatch>
+
+    # Revalidatable CDN/browser cache for unhashed static images, icons, and fonts
+    <FilesMatch "\.(?:webp|png|jpg|jpeg|svg|ico|woff2?)$">
+        Header set Cache-Control "public, max-age=604800, stale-while-revalidate=86400"
+    </FilesMatch>
+
+    # Long-term immutable cache strictly for hashed Vite JS/CSS bundles (excluding SW/workbox scripts)
+    <FilesMatch "^(?!(?:sw\.js|registerSW\.js|workbox-[a-f0-9]{8,}\.js)$).+\.(?:js|css)$">
         Header set Cache-Control "public, max-age=31536000, immutable"
     </FilesMatch>
 </IfModule>
 
 <IfModule mod_deflate.c>
-    AddOutputFilterByType DEFLATE text/html text/plain text/css application/javascript application/json image/svg+xml
+    AddOutputFilterByType DEFLATE text/html text/plain text/css application/javascript application/json image/svg+xml application/xml
 </IfModule>

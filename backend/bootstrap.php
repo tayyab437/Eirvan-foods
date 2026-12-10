@@ -5,6 +5,7 @@ use Eirvan\Controllers\AiController;
 use Eirvan\Controllers\AuthController;
 use Eirvan\Controllers\CouponController;
 use Eirvan\Controllers\HealthController;
+use Eirvan\Controllers\MediaController;
 use Eirvan\Controllers\OrderController;
 use Eirvan\Controllers\ProductController;
 use Eirvan\Controllers\ReviewController;
@@ -101,15 +102,17 @@ $rateLimit = new RateLimitMiddleware(
 
 $auth = new AuthMiddleware($authVerifier, $firestore, $logger);
 $gemini = new GeminiService((string) $config['gemini_api_key'], $logger);
+$media = new MediaController((string) $config['uploads_dir'], $firestore, $auth, $rateLimit, $logger);
 
 return [
     'config' => $config,
     'logger' => $logger,
     'health' => new HealthController($config, $jwtService, $firestore, $auth),
     'auth' => new AuthController($auth),
+    'media' => $media,
     'orders' => new OrderController($firestore, $auth, $rateLimit, $logger),
     'tracking' => new TrackingController($firestore, $rateLimit),
-    'products' => new ProductController($firestore, $auth, $rateLimit),
+    'products' => new ProductController($firestore, $auth, $rateLimit, $media),
     'coupons' => new CouponController($firestore, $auth, $rateLimit),
     'reviews' => new ReviewController($firestore, $auth, $rateLimit),
     'settings' => new SettingsController($firestore, $auth),

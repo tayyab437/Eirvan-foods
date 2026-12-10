@@ -1,0 +1,14 @@
+Options -Indexes
+
+<FilesMatch "\.(php\d*|phtml|phar|cgi|pl|py|sh|exe|html?|xhtml|svg)$">
+    <IfModule mod_mime.c>
+        SetHandler none
+    </IfModule>
+    <IfModule mod_authz_core.c>
+        Require all denied
+    </IfModule>
+    <IfModule !mod_authz_core.c>
+        Order allow,deny
+        Deny from all
+    </IfModule>
+</FilesMatch>

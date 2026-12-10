@@ -14,8 +14,11 @@ final class SecurityHeadersMiddleware
         header('X-Frame-Options: SAMEORIGIN');
         header('Referrer-Policy: strict-origin-when-cross-origin');
         header('Permissions-Policy: camera=(), microphone=(), geolocation=()');
-        header('Cache-Control: no-store, no-cache, must-revalidate, max-age=0');
+        header('Cache-Control: private, no-store, no-cache, must-revalidate, max-age=0');
+        header('CDN-Cache-Control: no-store');
+        header('Surrogate-Control: no-store');
         header('Pragma: no-cache');
+        header('Expires: 0');
         header('Content-Type: application/json; charset=utf-8');
 
         $isHttps = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off')
