@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useEffect } from 'react';
+import React, { useState, useMemo, useRef } from 'react';
 import { Order, OrderStatus } from '../../types';
 import { buildSafeCsv } from '../../utils/csvExport';
 import {
@@ -12,6 +12,7 @@ import {
   X,
 } from 'lucide-react';
 import { triggerDownloadFile } from './adminTypes';
+import { useDialogFocus } from '../../hooks/useDialogFocus';
 
 interface AdminOrdersTabProps {
   mode: 'orders' | 'completed-orders' | 'returns';
@@ -60,15 +61,9 @@ export const AdminOrdersTab: React.FC<AdminOrdersTabProps> = ({
   const [orderError, setOrderError] = useState<string | null>(null);
   const [updatingOrderId, setUpdatingOrderId] = useState<string | null>(null);
   const [inspectingOrder, setInspectingOrder] = useState<Order | null>(null);
+  const modalRef = useRef<HTMLDivElement>(null);
 
-  useEffect(() => {
-    if (!inspectingOrder) return;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setInspectingOrder(null);
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [inspectingOrder]);
+  useDialogFocus(Boolean(inspectingOrder), modalRef, () => setInspectingOrder(null));
 
   const filteredOrders = useMemo(() => {
     return orders.filter((o) => {
@@ -138,7 +133,7 @@ export const AdminOrdersTab: React.FC<AdminOrdersTabProps> = ({
               mode === 'orders'
                 ? 'bg-[#0F354D]/10 border-[#0F354D]/20 text-[#0F354D]'
                 : mode === 'completed-orders'
-                ? 'bg-emerald-50 border-emerald-200 text-[#478A33]'
+                ? 'bg-emerald-50 border-emerald-200 text-[#366C26]'
                 : 'bg-rose-50 border-rose-200 text-rose-700'
             }`}
           >
@@ -203,7 +198,7 @@ export const AdminOrdersTab: React.FC<AdminOrdersTabProps> = ({
           <button
             type="button"
             onClick={handleExportOrders}
-            className="px-3.5 py-2 bg-[#478A33] hover:bg-[#3A722A] text-white text-[11px] font-bold rounded-xl flex items-center space-x-1.5 shadow-xs transition-colors cursor-pointer shrink-0"
+            className="px-3.5 py-2 bg-[#366C26] hover:bg-[#2B571E] text-white text-[11px] font-bold rounded-xl flex items-center space-x-1.5 shadow-xs transition-colors cursor-pointer shrink-0"
           >
             <Download className="w-3.5 h-3.5" />
             <span>Export CSV</span>
@@ -288,16 +283,29 @@ export const AdminOrdersTab: React.FC<AdminOrdersTabProps> = ({
                       <td className="p-2.5 border-r border-[#E3DBCD]/50 font-bold text-[#0F354D] text-right tabular-nums">
                         {ord.totalAmount.toLocaleString()}
                       </td>
-                      <td className="p-2.5 border-r border-[#E3DBCD]/50 text-center">
+                      <td className="p-2.5 border-r border-[#E3DBCD]/50 text-center space-y-1">
                         <span
-                          className={`px-1.5 py-0.5 rounded text-[9px] font-bold uppercase ${
+                          className={`px-1.5 py-0.5 rounded text-[9px] font-bold uppercase inline-block ${
                             ord.paymentStatus === 'Paid'
                               ? 'bg-emerald-100 text-emerald-800'
+                              : ord.paymentStatus === 'Failed' ||
+                                ord.paymentStatus === 'Cancelled' ||
+                                ord.paymentStatus === 'Expired' ||
+                                ord.paymentStatus === 'Disputed'
+                              ? 'bg-rose-100 text-rose-800'
+                              : ord.paymentStatus === 'Refunded'
+                              ? 'bg-slate-200 text-slate-800'
                               : 'bg-amber-100 text-amber-900'
                           }`}
                         >
-                          {ord.paymentMethod}
+                          {ord.paymentMethod === 'Safepay' ? 'Online (Safepay)' : ord.paymentMethod} ·{' '}
+                          {ord.paymentStatus}
                         </span>
+                        {ord.fulfillmentReviewRequired && (
+                          <span className="block px-1.5 py-0.5 rounded text-[9px] font-bold bg-rose-50 text-rose-800 border border-rose-200">
+                            Stock Review Required
+                          </span>
+                        )}
                       </td>
                       <td className="p-2.5 border-r border-[#E3DBCD]/50">
                         <select
@@ -402,6 +410,7 @@ export const AdminOrdersTab: React.FC<AdminOrdersTabProps> = ({
       {/* Order Inspector Modal */}
       {inspectingOrder && (
         <div
+          ref={modalRef}
           role="dialog"
           aria-modal="true"
           aria-labelledby="inspect-order-title"
@@ -413,7 +422,7 @@ export const AdminOrdersTab: React.FC<AdminOrdersTabProps> = ({
           <div className="relative w-full max-w-2xl bg-white rounded-2xl shadow-2xl border border-[#E3DBCD] overflow-hidden my-8">
             <div className="p-6 border-b border-[#E3DBCD] flex items-center justify-between bg-[#FAF7F1]">
               <div>
-                <span className="text-[11px] uppercase tracking-wider text-[#B5843A] font-bold">
+                <span className="text-[11px] uppercase tracking-wider text-[#8A6123] font-bold">
                   Consignment Detail Slip
                 </span>
                 <h2 id="inspect-order-title" className="font-serif text-xl font-bold text-[#0F354D] mt-0.5 tabular-nums">
@@ -431,6 +440,7 @@ export const AdminOrdersTab: React.FC<AdminOrdersTabProps> = ({
                 </button>
                 <button
                   type="button"
+                  data-autofocus="true"
                   onClick={() => setInspectingOrder(null)}
                   aria-label="Close order slip"
                   className="p-2 rounded-lg hover:bg-[#F1ECE2] text-[#526372] cursor-pointer print:hidden"

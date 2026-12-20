@@ -240,6 +240,7 @@ export const INITIAL_SETTINGS: StoreSettings = {
   freeShippingThreshold: 3500, // PKR
   standardShippingRate: 250, // PKR
   codEnabled: true,
+  onlinePaymentEnabled: false,
   bankDetails: {
     bankName: 'Meezan Bank',
     accountTitle: 'Eirvan Foods',

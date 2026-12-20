@@ -6,6 +6,7 @@ interface AdminAuthGateProps {
   isAuthReady: boolean;
   currentUser: { email: string | null } | null;
   adminAuthStatus: string;
+  adminAuthMessage?: string | null;
   retryAdminVerification: () => Promise<void>;
   signInWithGoogle: (useRedirect?: boolean) => Promise<void>;
   signOutUser: () => Promise<void>;
@@ -16,6 +17,7 @@ export const AdminAuthGate: React.FC<AdminAuthGateProps> = ({
   isAuthReady,
   currentUser,
   adminAuthStatus,
+  adminAuthMessage = null,
   retryAdminVerification,
   signInWithGoogle,
   signOutUser,
@@ -66,11 +68,11 @@ export const AdminAuthGate: React.FC<AdminAuthGateProps> = ({
   return (
     <div className="min-h-[70vh] flex items-center justify-center bg-[#FAF7F1] px-4 py-12">
       <div className="bg-white rounded-2xl border border-[#E3DBCD] p-8 sm:p-10 max-w-md w-full shadow-lg text-center space-y-6">
-        <div className="w-16 h-16 rounded-2xl bg-[#0F354D] text-[#B5843A] flex items-center justify-center mx-auto shadow-sm">
-          <ShieldCheck className="w-8 h-8" />
+        <div className="w-16 h-16 rounded-2xl bg-[#0F354D] text-[#D9AA62] flex items-center justify-center mx-auto shadow-sm">
+          <ShieldCheck className="w-8 h-8" aria-hidden="true" />
         </div>
         <div className="space-y-2">
-          <span className="text-[11px] font-semibold uppercase tracking-[0.22em] text-[#B5843A] block">
+          <span className="text-[11px] font-semibold uppercase tracking-[0.22em] text-[#8A6123] block">
             Protected Staff Portal
           </span>
           <h1 className="font-serif text-2xl sm:text-3xl font-bold text-[#0F354D]">
@@ -79,12 +81,12 @@ export const AdminAuthGate: React.FC<AdminAuthGateProps> = ({
           <p className="text-xs text-[#526372] leading-relaxed">{diagnostic.description}</p>
         </div>
 
-        {authError && (
+        {(authError || adminAuthMessage) && (
           <div
             role="alert"
             className="p-3 bg-rose-50 border border-rose-200 rounded-xl text-xs text-rose-800 text-left"
           >
-            {authError}
+            {authError || adminAuthMessage}
           </div>
         )}
 
@@ -114,7 +116,7 @@ export const AdminAuthGate: React.FC<AdminAuthGateProps> = ({
               onClick={signOutUser}
               className="w-full py-3.5 bg-[#0F354D] hover:bg-[#0A2536] text-white text-xs font-bold uppercase tracking-wider rounded-xl flex items-center justify-center space-x-2 transition-all cursor-pointer"
             >
-              <LogOut className="w-4 h-4 text-[#B5843A]" />
+              <LogOut className="w-4 h-4 text-[#D9AA62]" aria-hidden="true" />
               <span>Sign Out &amp; Switch Account</span>
             </button>
           ) : (
@@ -125,7 +127,7 @@ export const AdminAuthGate: React.FC<AdminAuthGateProps> = ({
                 disabled={authLoading}
                 className="w-full py-3.5 bg-[#0F354D] hover:bg-[#0A2536] text-white text-xs font-bold uppercase tracking-wider rounded-xl flex items-center justify-center space-x-2 transition-all shadow-sm cursor-pointer disabled:opacity-50"
               >
-                <ShieldCheck className="w-4 h-4 text-[#B5843A]" />
+                <ShieldCheck className="w-4 h-4 text-[#D9AA62]" aria-hidden="true" />
                 <span>{authLoading ? 'Signing in...' : 'Sign in with Google'}</span>
               </button>
 

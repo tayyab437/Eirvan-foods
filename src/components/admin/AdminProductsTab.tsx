@@ -138,7 +138,7 @@ export const AdminProductsTab: React.FC<AdminProductsTabProps> = ({
             onClick={onManageCategories}
             className="px-3.5 py-2 bg-white border border-[#E3DBCD] hover:bg-[#F1ECE2] text-[#0F354D] text-xs font-bold rounded-xl flex items-center space-x-1.5 cursor-pointer"
           >
-            <Layers className="w-4 h-4 text-[#B5843A]" />
+            <Layers className="w-4 h-4 text-[#8A6123]" />
             <span>Manage Categories</span>
           </button>
 
@@ -177,12 +177,15 @@ export const AdminProductsTab: React.FC<AdminProductsTabProps> = ({
                         <img
                           src={p.imageUrl}
                           alt={p.name}
+                          width={40}
+                          height={40}
+                          decoding="async"
                           onError={(e) => handleImageError(e, getCategoryFallbackImage(p.category))}
                           className="w-10 h-10 rounded-lg object-cover border border-[#E3DBCD] shrink-0"
                         />
                         <div>
                           <span className="font-bold text-[#15222E] block">{p.name}</span>
-                          <span className="text-[11px] text-[#93692B]">{p.origin}</span>
+                          <span className="text-[11px] text-[#8A6123]">{p.origin}</span>
                         </div>
                       </div>
                     </td>
@@ -203,7 +206,7 @@ export const AdminProductsTab: React.FC<AdminProductsTabProps> = ({
                     <td className="p-3.5 tabular-nums">
                       <span
                         className={`font-bold ${
-                          totalStock < 15 ? 'text-rose-700' : 'text-[#478A33]'
+                          totalStock < 15 ? 'text-rose-700' : 'text-[#366C26]'
                         }`}
                       >
                         {totalStock} units

@@ -1,11 +1,38 @@
 @import "tailwindcss";
 
+@font-face {
+  font-family: "Cormorant Garamond Fallback";
+  src: local("Georgia");
+  size-adjust: 86%;
+  ascent-override: 102%;
+  descent-override: 28%;
+  line-gap-override: 0%;
+}
+
+@font-face {
+  font-family: "Cinzel Fallback";
+  src: local("Georgia");
+  size-adjust: 108%;
+  ascent-override: 96%;
+  descent-override: 26%;
+  line-gap-override: 0%;
+}
+
+@font-face {
+  font-family: "Manrope Fallback";
+  src: local("Arial"), local("Helvetica Neue");
+  size-adjust: 100%;
+  ascent-override: 103%;
+  descent-override: 29%;
+  line-gap-override: 0%;
+}
+
 @theme {
-  --font-brand-title: "Cinzel", "Cormorant Garamond", Georgia, serif;
-  --font-serif: "Cormorant Garamond", Georgia, serif;
-  --font-serif-headline: "Cormorant Garamond", Georgia, serif;
-  --font-serif-heading: "Cormorant Garamond", Georgia, serif;
-  --font-sans: "Manrope", system-ui, -apple-system, sans-serif;
+  --font-brand-title: "Cinzel", "Cinzel Fallback", "Cormorant Garamond", Georgia, serif;
+  --font-serif: "Cormorant Garamond", "Cormorant Garamond Fallback", Georgia, serif;
+  --font-serif-headline: "Cormorant Garamond", "Cormorant Garamond Fallback", Georgia, serif;
+  --font-serif-heading: "Cormorant Garamond", "Cormorant Garamond Fallback", Georgia, serif;
+  --font-sans: "Manrope", "Manrope Fallback", system-ui, -apple-system, sans-serif;
 
   /* Unified Eirvan Foods Mediterranean Editorial + Modern Minimalism Palette */
   --color-eirvan-canvas: #faf7f1;
@@ -19,14 +46,14 @@
   --color-eirvan-navy-dark: #0a2536;
   --color-eirvan-navy-light: #1a4b6b;
 
-  --color-eirvan-green: #478a33;
-  --color-eirvan-green-dark: #366c26;
-  --color-eirvan-green-light: #5aa343;
+  --color-eirvan-green: #366c26;
+  --color-eirvan-green-dark: #2b571e;
+  --color-eirvan-green-light: #78c860;
 
-  --color-eirvan-gold: #b5843a;
-  --color-eirvan-gold-dark: #93692b;
-  --color-eirvan-amber: #b5843a;
-  --color-eirvan-amber-dark: #93692b;
+  --color-eirvan-gold: #8a6123;
+  --color-eirvan-gold-dark: #73501c;
+  --color-eirvan-amber: #8a6123;
+  --color-eirvan-amber-dark: #73501c;
 
   --color-eirvan-cream: #faf7f1;
   --color-eirvan-cream-light: #ffffff;
@@ -39,16 +66,16 @@
   --color-olive-light: #1a4b6b;
   --color-warm-ivory: #faf7f1;
   --color-warm-ivory-light: #ffffff;
-  --color-sage: #478a33;
-  --color-sage-light: #5aa343;
-  --color-terracotta: #b5843a;
-  --color-terracotta-dark: #93692b;
+  --color-sage: #366c26;
+  --color-sage-light: #78c860;
+  --color-terracotta: #8a6123;
+  --color-terracotta-dark: #73501c;
   --color-espresso: #15222e;
   --color-espresso-muted: #526372;
   --color-sand: #f1ece2;
   --color-sand-light: #faf7f1;
-  --color-brass: #b5843a;
-  --color-brass-dark: #93692b;
+  --color-brass: #8a6123;
+  --color-brass-dark: #73501c;
 }
 
 @layer base {
@@ -85,6 +112,10 @@
     min-height: 100vh;
   }
 
+  picture {
+    display: block;
+  }
+
   img, video, canvas, svg {
     max-width: 100%;
     height: auto;
@@ -92,6 +123,11 @@
 
   h1, h2, h3, .font-headline, .font-heading {
     font-family: var(--font-serif-headline);
+  }
+
+  :where(a, button, input, select, textarea, summary, [tabindex]):focus-visible {
+    outline: 2px solid var(--color-eirvan-navy);
+    outline-offset: 2px;
   }
 }
 

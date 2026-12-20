@@ -4,7 +4,7 @@ export const AUTHORITATIVE_CONTACT = {
   phone: '+92 317 6369458',
   whatsapp: '+92 317 6369458',
   email: 'eirvanfoods@gmail.com',
-  address: 'Mughalpura, Lahore, Pakistan',
+  address: 'Sahowari, Mughalpura, Lahore, Pakistan',
   canonicalWebsite: 'https://www.eirvanfoods.com',
   telHref: 'tel:+923176369458',
   whatsappHref: 'https://wa.me/923176369458',
@@ -206,6 +206,10 @@ export function sanitizePublicStoreSettings(
         : base.standardShippingRate,
     codEnabled:
       typeof raw.codEnabled === 'boolean' ? raw.codEnabled : base.codEnabled,
+    onlinePaymentEnabled:
+      typeof raw.onlinePaymentEnabled === 'boolean'
+        ? raw.onlinePaymentEnabled
+        : Boolean(base.onlinePaymentEnabled),
     announcementBarMessage:
       typeof raw.announcementBarMessage === 'string'
         ? raw.announcementBarMessage

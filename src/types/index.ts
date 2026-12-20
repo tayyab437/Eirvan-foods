@@ -137,8 +137,15 @@ export type OrderStatus =
   | 'Cancelled'
   | 'Returned';
 
-export type PaymentMethod = 'COD' | 'BankTransfer' | 'Raast';
-export type PaymentStatus = 'Pending' | 'Paid' | 'Failed' | 'Refunded';
+export type PaymentMethod = 'COD' | 'BankTransfer' | 'Raast' | 'Safepay';
+export type PaymentStatus =
+  | 'Pending'
+  | 'Paid'
+  | 'Failed'
+  | 'Cancelled'
+  | 'Expired'
+  | 'Refunded'
+  | 'Disputed';
 
 export interface OrderItem {
   productId: string;
@@ -179,6 +186,14 @@ export interface Order {
   courier?: string; // "TCS", "Leopard Courier", "M&P", "Trax"
   stockRestored?: boolean;
   internalNotes?: string[];
+  gatewayProvider?: 'safepay';
+  gatewayEnvironment?: 'sandbox' | 'production';
+  gatewayTrackerToken?: string;
+  gatewayTransactionRef?: string;
+  paymentProcessed?: boolean;
+  paidAt?: string;
+  fulfillmentReviewRequired?: boolean;
+  updatedAt?: string;
 }
 
 export interface Coupon {
@@ -228,6 +243,7 @@ export interface PublicStoreSettings {
   freeShippingThreshold: number; // in PKR
   standardShippingRate: number; // in PKR
   codEnabled: boolean;
+  onlinePaymentEnabled?: boolean;
   bankDetails: {
     bankName: string;
     accountTitle: string;
@@ -273,6 +289,37 @@ export interface SettingsMigrationReport {
   legacyPreservedKeysCopied: string[];
   message?: string;
 }
+
+export interface BackfillRecordOutcome {
+  collection: string;
+  id: string;
+  reason?: string;
+}
+
+export interface BackfillFailureOutcome {
+  collection: string;
+  id: string;
+  status?: number | null;
+  error: string;
+}
+
+export interface CatalogBackfillReport {
+  success: boolean;
+  httpStatus?: number;
+  created: BackfillRecordOutcome[];
+  skipped: BackfillRecordOutcome[];
+  failed: BackfillFailureOutcome[];
+  createdIds: string[];
+  skippedIds: string[];
+  failedIds: string[];
+  totalAttempted: number;
+  totalCreated: number;
+  totalSkipped: number;
+  totalFailed: number;
+  errorSummary: string | null;
+  createdMissingDocs?: number;
+}
+
 export interface WholesaleInquiry {
   id: string;
   createdAt: string;

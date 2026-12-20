@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useRef, useCallback } from 'react';
 import {
   CategoryItem,
   Product,
@@ -22,6 +22,7 @@ import {
 } from 'lucide-react';
 import { ConfirmRequest } from './adminTypes';
 import { useCatalogMediaUpload } from './useCatalogMediaUpload';
+import { useDialogFocus } from '../../hooks/useDialogFocus';
 
 interface AdminCatalogTaxonomyTabProps {
   mode: 'categories' | 'shahi-mix';
@@ -109,27 +110,35 @@ export const AdminCatalogTaxonomyTab: React.FC<AdminCatalogTaxonomyTabProps> = (
     stock: 25,
   });
 
-  useEffect(() => {
-    const anyModalOpen = isCategoryModalOpen || isIngredientModalOpen || isBoxModalOpen;
-    if (!anyModalOpen) return;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        cleanupSessionDrafts();
-        setIsCategoryModalOpen(false);
-        setIsIngredientModalOpen(false);
-        setIsBoxModalOpen(false);
-      }
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [isCategoryModalOpen, isIngredientModalOpen, isBoxModalOpen, cleanupSessionDrafts]);
+  const categoryModalRef = useRef<HTMLDivElement>(null);
+  const ingredientModalRef = useRef<HTMLDivElement>(null);
+  const boxModalRef = useRef<HTMLDivElement>(null);
+
+  const closeCategoryModal = useCallback(() => {
+    cleanupSessionDrafts();
+    setIsCategoryModalOpen(false);
+  }, [cleanupSessionDrafts]);
+
+  const closeIngredientModal = useCallback(() => {
+    cleanupSessionDrafts();
+    setIsIngredientModalOpen(false);
+  }, [cleanupSessionDrafts]);
+
+  const closeBoxModal = useCallback(() => {
+    cleanupSessionDrafts();
+    setIsBoxModalOpen(false);
+  }, [cleanupSessionDrafts]);
+
+  useDialogFocus(isCategoryModalOpen, categoryModalRef, closeCategoryModal);
+  useDialogFocus(isIngredientModalOpen, ingredientModalRef, closeIngredientModal);
+  useDialogFocus(isBoxModalOpen, boxModalRef, closeBoxModal);
 
   if (mode === 'categories') {
     return (
       <div className="py-4 space-y-6">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-[#E3DBCD]">
           <div>
-            <span className="text-[11px] font-bold uppercase tracking-wider text-[#B5843A]">
+            <span className="text-[11px] font-bold uppercase tracking-wider text-[#8A6123]">
               Pantry Taxonomy • {categoriesList.length} Categories
             </span>
             <h2 className="font-serif text-2xl font-bold text-[#0F354D] mt-0.5">
@@ -149,7 +158,7 @@ export const AdminCatalogTaxonomyTab: React.FC<AdminCatalogTaxonomyTabProps> = (
                 aria-label="Search categories"
                 value={categorySearch}
                 onChange={(e) => setCategorySearch(e.target.value)}
-                className="pl-9 pr-3 py-2 bg-white border border-[#E3DBCD] rounded-xl text-xs focus:outline-hidden focus:border-[#0F354D] w-48 sm:w-60"
+                className="pl-9 pr-3 py-2 bg-white border border-[#E3DBCD] rounded-xl text-xs focus:border-[#0F354D] w-48 sm:w-60"
               />
             </div>
 
@@ -181,7 +190,7 @@ export const AdminCatalogTaxonomyTab: React.FC<AdminCatalogTaxonomyTabProps> = (
           >
             <div className="flex items-center space-x-2">
               {categoryFeedback.type === 'success' ? (
-                <CheckCircle2 className="w-4 h-4 text-[#478A33]" />
+                <CheckCircle2 className="w-4 h-4 text-[#366C26]" />
               ) : (
                 <AlertTriangle className="w-4 h-4 text-rose-700" />
               )}
@@ -216,6 +225,10 @@ export const AdminCatalogTaxonomyTab: React.FC<AdminCatalogTaxonomyTabProps> = (
                       <img
                         src={cat.image || getCategoryFallbackImage(cat.id)}
                         alt={cat.name}
+                        width={640}
+                        height={360}
+                        loading="lazy"
+                        decoding="async"
                         onError={(e) => handleImageError(e, getCategoryFallbackImage(cat.id))}
                         className="w-full h-full object-cover group-hover:scale-103 transition-transform duration-500"
                       />
@@ -223,7 +236,7 @@ export const AdminCatalogTaxonomyTab: React.FC<AdminCatalogTaxonomyTabProps> = (
                         ID: {cat.id}
                       </span>
                       {cat.isSystem && (
-                        <span className="absolute top-3 right-3 bg-[#478A33] text-white text-[10px] font-bold px-2.5 py-1 rounded-md">
+                        <span className="absolute top-3 right-3 bg-[#366C26] text-white text-[10px] font-bold px-2.5 py-1 rounded-md">
                           System
                         </span>
                       )}
@@ -306,13 +319,13 @@ export const AdminCatalogTaxonomyTab: React.FC<AdminCatalogTaxonomyTabProps> = (
         {/* Add / Edit Category Modal */}
         {isCategoryModalOpen && (
           <div
+            ref={categoryModalRef}
             role="dialog"
             aria-modal="true"
             aria-labelledby="cat-modal-title"
             onClick={(e) => {
               if (e.target === e.currentTarget) {
-                cleanupSessionDrafts();
-                setIsCategoryModalOpen(false);
+                closeCategoryModal();
               }
             }}
             className="fixed inset-0 z-50 overflow-y-auto bg-[#0A2536]/60 backdrop-blur-xs flex items-center justify-center p-4"
@@ -320,7 +333,7 @@ export const AdminCatalogTaxonomyTab: React.FC<AdminCatalogTaxonomyTabProps> = (
             <div className="relative w-full max-w-lg bg-white rounded-2xl shadow-2xl border border-[#E3DBCD] overflow-hidden my-8">
               <div className="p-6 border-b border-[#E3DBCD] flex items-center justify-between bg-[#FAF7F1]">
                 <div>
-                  <span className="text-[11px] uppercase tracking-wider text-[#B5843A] font-bold">
+                  <span className="text-[11px] uppercase tracking-wider text-[#8A6123] font-bold">
                     {editingCategoryId ? 'Update Category' : 'Catalogue Expansion'}
                   </span>
                   <h2 id="cat-modal-title" className="font-serif text-xl font-bold text-[#0F354D] mt-0.5">
@@ -329,10 +342,8 @@ export const AdminCatalogTaxonomyTab: React.FC<AdminCatalogTaxonomyTabProps> = (
                 </div>
                 <button
                   type="button"
-                  onClick={() => {
-                    cleanupSessionDrafts();
-                    setIsCategoryModalOpen(false);
-                  }}
+                  data-autofocus="true"
+                  onClick={closeCategoryModal}
                   aria-label="Close category modal"
                   className="p-2 rounded-lg hover:bg-[#F1ECE2] text-[#526372] cursor-pointer"
                 >
@@ -382,7 +393,7 @@ export const AdminCatalogTaxonomyTab: React.FC<AdminCatalogTaxonomyTabProps> = (
                     placeholder="e.g. Organic Kashmiri Saffron"
                     value={categoryForm.name}
                     onChange={(e) => setCategoryForm({ ...categoryForm, name: e.target.value })}
-                    className="w-full p-2.5 rounded-xl border border-[#E3DBCD] bg-[#FAF7F1] focus:bg-white focus:outline-hidden"
+                    className="w-full p-2.5 rounded-xl border border-[#E3DBCD] bg-[#FAF7F1] focus:bg-white"
                   />
                   <p className="text-[10px] text-[#526372] mt-1 font-mono">
                     Category ID:{' '}
@@ -407,7 +418,7 @@ export const AdminCatalogTaxonomyTab: React.FC<AdminCatalogTaxonomyTabProps> = (
                     onChange={(e) =>
                       setCategoryForm({ ...categoryForm, description: e.target.value })
                     }
-                    className="w-full p-2.5 rounded-xl border border-[#E3DBCD] bg-[#FAF7F1] focus:bg-white focus:outline-hidden"
+                    className="w-full p-2.5 rounded-xl border border-[#E3DBCD] bg-[#FAF7F1] focus:bg-white"
                   />
                 </div>
 
@@ -422,7 +433,7 @@ export const AdminCatalogTaxonomyTab: React.FC<AdminCatalogTaxonomyTabProps> = (
                       placeholder="https://... or /uploads/products/..."
                       value={categoryForm.image}
                       onChange={(e) => setCategoryForm({ ...categoryForm, image: e.target.value })}
-                      className="flex-1 min-w-[200px] p-2.5 rounded-xl border border-[#E3DBCD] bg-[#FAF7F1] focus:bg-white focus:outline-hidden font-mono text-[11px]"
+                      className="flex-1 min-w-[200px] p-2.5 rounded-xl border border-[#E3DBCD] bg-[#FAF7F1] focus:bg-white font-mono text-[11px]"
                     />
                     <label className="px-3 py-2.5 rounded-xl bg-[#0F354D] hover:bg-[#0A2536] text-white font-bold text-[11px] flex items-center space-x-1.5 cursor-pointer shrink-0">
                       <Upload className="w-3.5 h-3.5" />
@@ -450,7 +461,7 @@ export const AdminCatalogTaxonomyTab: React.FC<AdminCatalogTaxonomyTabProps> = (
                   {mediaUploadStatus && (
                     <p
                       className={`text-[10px] mt-1 font-medium ${
-                        mediaUploadStatus.type === 'error' ? 'text-rose-700' : 'text-[#478A33]'
+                        mediaUploadStatus.type === 'error' ? 'text-rose-700' : 'text-[#366C26]'
                       }`}
                     >
                       {mediaUploadStatus.text}
@@ -489,7 +500,7 @@ export const AdminCatalogTaxonomyTab: React.FC<AdminCatalogTaxonomyTabProps> = (
     <div className="py-4 space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-[#E3DBCD]">
         <div>
-          <span className="text-[11px] font-bold uppercase tracking-wider text-[#B5843A]">
+          <span className="text-[11px] font-bold uppercase tracking-wider text-[#8A6123]">
             Bespoke Packaging &amp; Mixes • {shahiMixIngredients.length} Ingredients, {shahiMixBoxes.length} Boxes
           </span>
           <h2 className="font-serif text-2xl font-bold text-[#0F354D] mt-0.5">
@@ -536,7 +547,7 @@ export const AdminCatalogTaxonomyTab: React.FC<AdminCatalogTaxonomyTabProps> = (
         >
           <div className="flex items-center space-x-2">
             {shahiMixFeedback.type === 'success' ? (
-              <CheckCircle2 className="w-4 h-4 text-[#478A33]" />
+              <CheckCircle2 className="w-4 h-4 text-[#366C26]" />
             ) : (
               <AlertTriangle className="w-4 h-4 text-rose-700" />
             )}
@@ -614,6 +625,10 @@ export const AdminCatalogTaxonomyTab: React.FC<AdminCatalogTaxonomyTabProps> = (
                             <img
                               src={ing.image}
                               alt={ing.name}
+                              width={40}
+                              height={40}
+                              loading="lazy"
+                              decoding="async"
                               onError={(e) => handleImageError(e, LOCAL_FALLBACK_IMAGES.mixed)}
                               className="w-10 h-10 rounded-lg object-cover border border-[#E3DBCD]"
                             />
@@ -829,13 +844,17 @@ export const AdminCatalogTaxonomyTab: React.FC<AdminCatalogTaxonomyTabProps> = (
                       <img
                         src={box.image || LOCAL_FALLBACK_IMAGES['gift-boxes']}
                         alt={box.name}
+                        width={640}
+                        height={360}
+                        loading="lazy"
+                        decoding="async"
                         onError={(e) => handleImageError(e, LOCAL_FALLBACK_IMAGES['gift-boxes'])}
                         className="w-full h-full object-cover"
                       />
                       <span className="absolute top-3 left-3 bg-[#0F354D]/90 text-[#FAF7F1] text-[10px] font-bold px-2.5 py-1 rounded-md">
                         {box.capacity} Compartments
                       </span>
-                      <span className="absolute top-3 right-3 bg-[#B5843A] text-white text-[11px] font-bold px-2.5 py-1 rounded-md tabular-nums">
+                      <span className="absolute top-3 right-3 bg-[#8A6123] text-white text-[11px] font-bold px-2.5 py-1 rounded-md tabular-nums">
                         Rs. {box.basePrice.toLocaleString()}
                       </span>
                     </div>
@@ -955,13 +974,13 @@ export const AdminCatalogTaxonomyTab: React.FC<AdminCatalogTaxonomyTabProps> = (
       {/* Ingredient Create/Edit Modal */}
       {isIngredientModalOpen && (
         <div
+          ref={ingredientModalRef}
           role="dialog"
           aria-modal="true"
           aria-labelledby="ing-modal-title"
           onClick={(e) => {
             if (e.target === e.currentTarget) {
-              cleanupSessionDrafts();
-              setIsIngredientModalOpen(false);
+              closeIngredientModal();
             }
           }}
           className="fixed inset-0 z-50 overflow-y-auto bg-[#0A2536]/60 backdrop-blur-xs flex items-center justify-center p-4"
@@ -969,7 +988,7 @@ export const AdminCatalogTaxonomyTab: React.FC<AdminCatalogTaxonomyTabProps> = (
           <div className="relative w-full max-w-lg bg-white rounded-2xl shadow-2xl border border-[#E3DBCD] overflow-hidden my-8">
             <div className="p-6 border-b border-[#E3DBCD] flex items-center justify-between bg-[#FAF7F1]">
               <div>
-                <span className="text-[11px] uppercase tracking-wider text-[#B5843A] font-bold">
+                <span className="text-[11px] uppercase tracking-wider text-[#8A6123] font-bold">
                   Custom Shahi Mix
                 </span>
                 <h2 id="ing-modal-title" className="font-serif text-xl font-bold text-[#0F354D] mt-0.5">
@@ -978,10 +997,8 @@ export const AdminCatalogTaxonomyTab: React.FC<AdminCatalogTaxonomyTabProps> = (
               </div>
               <button
                 type="button"
-                onClick={() => {
-                  cleanupSessionDrafts();
-                  setIsIngredientModalOpen(false);
-                }}
+                data-autofocus="true"
+                onClick={closeIngredientModal}
                 aria-label="Close ingredient modal"
                 className="p-2 rounded-lg hover:bg-[#F1ECE2] text-[#526372] cursor-pointer"
               >
@@ -1039,7 +1056,7 @@ export const AdminCatalogTaxonomyTab: React.FC<AdminCatalogTaxonomyTabProps> = (
                   placeholder="e.g. Royal Pine Nuts"
                   value={ingredientForm.name}
                   onChange={(e) => setIngredientForm({ ...ingredientForm, name: e.target.value })}
-                  className="w-full p-2.5 rounded-xl border border-[#E3DBCD] bg-[#FAF7F1] focus:bg-white focus:outline-hidden"
+                  className="w-full p-2.5 rounded-xl border border-[#E3DBCD] bg-[#FAF7F1] focus:bg-white"
                 />
               </div>
 
@@ -1056,7 +1073,7 @@ export const AdminCatalogTaxonomyTab: React.FC<AdminCatalogTaxonomyTabProps> = (
                     onChange={(e) =>
                       setIngredientForm({ ...ingredientForm, image: e.target.value })
                     }
-                    className="flex-1 min-w-[200px] p-2.5 rounded-xl border border-[#E3DBCD] bg-[#FAF7F1] focus:bg-white focus:outline-hidden font-mono text-[11px]"
+                    className="flex-1 min-w-[200px] p-2.5 rounded-xl border border-[#E3DBCD] bg-[#FAF7F1] focus:bg-white font-mono text-[11px]"
                   />
                   <label className="px-3 py-2.5 rounded-xl bg-[#0F354D] hover:bg-[#0A2536] text-white font-bold text-[11px] flex items-center space-x-1.5 cursor-pointer shrink-0">
                     <Upload className="w-3.5 h-3.5" />
@@ -1084,7 +1101,7 @@ export const AdminCatalogTaxonomyTab: React.FC<AdminCatalogTaxonomyTabProps> = (
                 {mediaUploadStatus && (
                   <p
                     className={`text-[10px] mt-1 font-medium ${
-                      mediaUploadStatus.type === 'error' ? 'text-rose-700' : 'text-[#478A33]'
+                      mediaUploadStatus.type === 'error' ? 'text-rose-700' : 'text-[#366C26]'
                     }`}
                   >
                     {mediaUploadStatus.text}
@@ -1209,13 +1226,13 @@ export const AdminCatalogTaxonomyTab: React.FC<AdminCatalogTaxonomyTabProps> = (
       {/* Box Create/Edit Modal */}
       {isBoxModalOpen && (
         <div
+          ref={boxModalRef}
           role="dialog"
           aria-modal="true"
           aria-labelledby="box-modal-title"
           onClick={(e) => {
             if (e.target === e.currentTarget) {
-              cleanupSessionDrafts();
-              setIsBoxModalOpen(false);
+              closeBoxModal();
             }
           }}
           className="fixed inset-0 z-50 overflow-y-auto bg-[#0A2536]/60 backdrop-blur-xs flex items-center justify-center p-4"
@@ -1223,7 +1240,7 @@ export const AdminCatalogTaxonomyTab: React.FC<AdminCatalogTaxonomyTabProps> = (
           <div className="relative w-full max-w-lg bg-white rounded-2xl shadow-2xl border border-[#E3DBCD] overflow-hidden my-8">
             <div className="p-6 border-b border-[#E3DBCD] flex items-center justify-between bg-[#FAF7F1]">
               <div>
-                <span className="text-[11px] uppercase tracking-wider text-[#B5843A] font-bold">
+                <span className="text-[11px] uppercase tracking-wider text-[#8A6123] font-bold">
                   Custom Packaging
                 </span>
                 <h2 id="box-modal-title" className="font-serif text-xl font-bold text-[#0F354D] mt-0.5">
@@ -1232,10 +1249,8 @@ export const AdminCatalogTaxonomyTab: React.FC<AdminCatalogTaxonomyTabProps> = (
               </div>
               <button
                 type="button"
-                onClick={() => {
-                  cleanupSessionDrafts();
-                  setIsBoxModalOpen(false);
-                }}
+                data-autofocus="true"
+                onClick={closeBoxModal}
                 aria-label="Close box modal"
                 className="p-2 rounded-lg hover:bg-[#F1ECE2] text-[#526372] cursor-pointer"
               >
@@ -1293,7 +1308,7 @@ export const AdminCatalogTaxonomyTab: React.FC<AdminCatalogTaxonomyTabProps> = (
                     placeholder="e.g. Regal Octagon Box"
                     value={boxForm.name}
                     onChange={(e) => setBoxForm({ ...boxForm, name: e.target.value })}
-                    className="w-full p-2.5 rounded-xl border border-[#E3DBCD] bg-[#FAF7F1] focus:bg-white focus:outline-hidden"
+                    className="w-full p-2.5 rounded-xl border border-[#E3DBCD] bg-[#FAF7F1] focus:bg-white"
                   />
                 </div>
                 <div>
@@ -1305,7 +1320,7 @@ export const AdminCatalogTaxonomyTab: React.FC<AdminCatalogTaxonomyTabProps> = (
                     type="text"
                     value={boxForm.urduName}
                     onChange={(e) => setBoxForm({ ...boxForm, urduName: e.target.value })}
-                    className="w-full p-2.5 rounded-xl border border-[#E3DBCD] bg-[#FAF7F1] focus:bg-white focus:outline-hidden"
+                    className="w-full p-2.5 rounded-xl border border-[#E3DBCD] bg-[#FAF7F1] focus:bg-white"
                   />
                 </div>
               </div>
@@ -1354,7 +1369,7 @@ export const AdminCatalogTaxonomyTab: React.FC<AdminCatalogTaxonomyTabProps> = (
                     placeholder="https://... or /uploads/products/..."
                     value={boxForm.image}
                     onChange={(e) => setBoxForm({ ...boxForm, image: e.target.value })}
-                    className="flex-1 min-w-[200px] p-2.5 rounded-xl border border-[#E3DBCD] bg-[#FAF7F1] focus:bg-white focus:outline-hidden font-mono text-[11px]"
+                    className="flex-1 min-w-[200px] p-2.5 rounded-xl border border-[#E3DBCD] bg-[#FAF7F1] focus:bg-white font-mono text-[11px]"
                   />
                   <label className="px-3 py-2.5 rounded-xl bg-[#0F354D] hover:bg-[#0A2536] text-white font-bold text-[11px] flex items-center space-x-1.5 cursor-pointer shrink-0">
                     <Upload className="w-3.5 h-3.5" />
@@ -1381,7 +1396,7 @@ export const AdminCatalogTaxonomyTab: React.FC<AdminCatalogTaxonomyTabProps> = (
                 {mediaUploadStatus && (
                   <p
                     className={`text-[10px] mt-1 font-medium ${
-                      mediaUploadStatus.type === 'error' ? 'text-rose-700' : 'text-[#478A33]'
+                      mediaUploadStatus.type === 'error' ? 'text-rose-700' : 'text-[#366C26]'
                     }`}
                   >
                     {mediaUploadStatus.text}
@@ -1398,7 +1413,7 @@ export const AdminCatalogTaxonomyTab: React.FC<AdminCatalogTaxonomyTabProps> = (
                   rows={2}
                   value={boxForm.description}
                   onChange={(e) => setBoxForm({ ...boxForm, description: e.target.value })}
-                  className="w-full p-2.5 rounded-xl border border-[#E3DBCD] bg-[#FAF7F1] focus:bg-white focus:outline-hidden"
+                  className="w-full p-2.5 rounded-xl border border-[#E3DBCD] bg-[#FAF7F1] focus:bg-white"
                 />
               </div>
 

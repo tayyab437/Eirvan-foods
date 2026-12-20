@@ -1,13 +1,11 @@
 import React, { createContext, useContext, useState, useEffect, useCallback, useRef } from 'react';
+import { useLocation } from 'react-router-dom';
 import { apiRequest } from '../services/apiClient';
 import { LOCAL_FALLBACK_IMAGES, getCategoryFallbackImage } from '../utils/imageFallback';
 import { sanitizePublicStoreSettings } from '../utils/storeSettings';
 import {
   AdminAuthDiagnostic,
-  classifyFirestoreAdminError,
-  evaluateAdminDocument,
-  isBackendUnmountedError,
-  isKnownAdminAuthStatus,
+  createAdminVerificationCoordinator,
 } from '../utils/adminAuth';
 import {
   Product,
@@ -20,6 +18,7 @@ import {
   PrivateStoreSettings,
   SettingsMigrationStatus,
   SettingsMigrationReport,
+  CatalogBackfillReport,
   Coupon,
   CustomerReview,
   BlogPost,
@@ -30,6 +29,7 @@ import {
   WholesaleInquiry,
   PaymentMethod,
 } from '../types';
+import { parseCatalogBackfillResponse } from '../utils/catalogBackfill';
 import {
   INITIAL_PRODUCTS,
   INITIAL_SETTINGS,
@@ -153,6 +153,13 @@ interface StoreContextType {
   applyCoupon: (code: string) => Promise<{ success: boolean; message: string }>;
   removeCoupon: () => void;
   placeOrder: (orderData: PlaceOrderPayload) => Promise<Order>;
+  initiateOnlinePayment: (orderData: PlaceOrderPayload) => Promise<{
+    order: Order;
+    checkoutUrl?: string;
+    trackingToken?: string;
+    alreadyPaid?: boolean;
+  }>;
+  refreshOrderPaymentStatus: (orderNumber: string, trackingToken: string) => Promise<Order>;
   updateOrderStatus: (orderId: string, status: OrderStatus, adminNote?: string) => Promise<void>;
   submitWholesaleInquiry: (inquiryData: Omit<WholesaleInquiry, 'id' | 'createdAt' | 'status'>) => Promise<void>;
   updateWholesaleStatus: (inquiryId: string, status: WholesaleInquiry['status']) => Promise<void>;
@@ -182,7 +189,7 @@ interface StoreContextType {
   addShahiMixIngredient: (ingredient: ShahiMixIngredient) => Promise<void>;
   updateShahiMixIngredient: (ingredient: ShahiMixIngredient) => Promise<void>;
   deleteShahiMixIngredient: (ingredientId: string) => Promise<void>;
-  backfillCatalogToFirestore: () => Promise<{ createdMissingDocs: number }>;
+  backfillCatalogToFirestore: () => Promise<CatalogBackfillReport>;
   loadMoreOrders: () => Promise<void>;
   loadMoreCoupons: () => Promise<void>;
   loadMoreReviews: () => Promise<void>;
@@ -221,6 +228,26 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   const [reviewsPagination, setReviewsPagination] = useState<AdminPaginationState>(DEFAULT_PAGINATION);
   const [wholesalePagination, setWholesalePagination] = useState<AdminPaginationState>(DEFAULT_PAGINATION);
 
+  const location = useLocation();
+  const AUTH_HINT_KEY = 'eirvan_auth_active';
+
+  const hasAuthHint = useCallback((): boolean => {
+    try {
+      if (localStorage.getItem(AUTH_HINT_KEY) === '1') return true;
+    } catch {
+      // Storage unavailable
+    }
+    if (typeof window !== 'undefined') {
+      return /[?&#](state|code|apiKey)=/.test(`${window.location.search}${window.location.hash}`);
+    }
+    return false;
+  }, []);
+
+  const [authRequested, setAuthRequested] = useState<boolean>(
+    () => location.pathname.startsWith('/admin') || hasAuthHint()
+  );
+  const authInitializedRef = useRef<boolean>(false);
+
   const [isFirebaseSyncing, setIsFirebaseSyncing] = useState<boolean>(true);
   const [firebaseConnected, setFirebaseConnected] = useState<boolean>(true);
   const [currentUser, setCurrentUser] = useState<{
@@ -229,13 +256,13 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     displayName: string | null;
     emailVerified: boolean;
   } | null>(null);
-  const [isAuthReady, setIsAuthReady] = useState<boolean>(false);
+  const [isAuthReady, setIsAuthReady] = useState<boolean>(() => !authRequested);
   const [isAdminUser, setIsAdminUser] = useState<boolean>(false);
-  const [adminAuthDiagnostic, setAdminAuthDiagnostic] = useState<AdminAuthDiagnostic>({
-    status: 'checking',
+  const [adminAuthDiagnostic, setAdminAuthDiagnostic] = useState<AdminAuthDiagnostic>(() => ({
+    status: authRequested ? 'checking' : 'unauthenticated',
     message: null,
     source: 'none',
-  });
+  }));
   const latestAuthUserRef = useRef<{
     uid: string;
     email: string | null;
@@ -270,6 +297,50 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   const [isGiftWizardOpen, setIsGiftWizardOpen] = useState<boolean>(false);
   const [lastPlacedOrder, setLastPlacedOrder] = useState<Order | null>(null);
 
+  const verificationCoordinatorRef = useRef<ReturnType<typeof createAdminVerificationCoordinator> | null>(null);
+  if (!verificationCoordinatorRef.current) {
+    verificationCoordinatorRef.current = createAdminVerificationCoordinator({
+      fetchBackendSession: () =>
+        apiRequest<{
+          authenticated?: boolean;
+          isAdmin?: boolean;
+          authStatus?: string;
+        }>('/api/auth/session', {
+          optionalAuth: true,
+        }),
+      fetchFirestoreAdminDoc: async (uid) => {
+        const { getFirestoreDb } = await import('../firebase/config');
+        const { doc, getDoc } = await import('firebase/firestore');
+        const db = await getFirestoreDb();
+        const adminSnap = await getDoc(doc(db, 'admins', uid));
+        return {
+          exists: adminSnap.exists(),
+          data: adminSnap.exists()
+            ? (adminSnap.data() as { active?: unknown; role?: unknown })
+            : null,
+        };
+      },
+      onStateChange: (patch) => {
+        if ('currentUser' in patch && patch.currentUser !== undefined) {
+          latestAuthUserRef.current = patch.currentUser;
+          setCurrentUser(patch.currentUser);
+        }
+        if ('isAdminUser' in patch && patch.isAdminUser !== undefined) {
+          setIsAdminUser(patch.isAdminUser);
+        }
+        if ('adminAuthDiagnostic' in patch && patch.adminAuthDiagnostic !== undefined) {
+          setAdminAuthDiagnostic(patch.adminAuthDiagnostic);
+        }
+        if ('isAuthReady' in patch && patch.isAuthReady !== undefined) {
+          setIsAuthReady(patch.isAuthReady);
+        }
+      },
+      onFirestoreError: (classifiedStatus) => {
+        console.warn('Administrator verification rejected:', classifiedStatus);
+      },
+    });
+  }
+
   const verifyAdminSessionForUser = useCallback(
     async (
       user: {
@@ -277,123 +348,81 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         email: string | null;
         displayName: string | null;
         emailVerified: boolean;
-      } | null,
-      isMounted: () => boolean = () => true
+      } | null
     ) => {
-      if (!user) {
-        if (isMounted()) {
-          setIsAdminUser(false);
-          setAdminAuthDiagnostic({ status: 'unauthenticated', message: null, source: 'none' });
-          setIsAuthReady(true);
-        }
-        return;
-      }
-
-      if (isMounted()) {
-        setAdminAuthDiagnostic({ status: 'checking', message: null, source: 'none' });
-      }
-
-      try {
-        const session = await apiRequest<{
-          authenticated?: boolean;
-          isAdmin?: boolean;
-          authStatus?: string;
-        }>('/api/auth/session', {
-          optionalAuth: true,
-        });
-        if (!isMounted()) return;
-
-        if (session?.isAdmin === true) {
-          setIsAdminUser(true);
-          setAdminAuthDiagnostic({ status: 'authorized', message: null, source: 'backend' });
-        } else if (session?.authenticated === false) {
-          setIsAdminUser(false);
-          setAdminAuthDiagnostic({ status: 'backend_error', message: null, source: 'backend' });
-        } else {
-          setIsAdminUser(false);
-          setAdminAuthDiagnostic({
-            status: isKnownAdminAuthStatus(session?.authStatus) ? session.authStatus : 'missing_admin_doc',
-            message: null,
-            source: 'backend',
-          });
-        }
-      } catch (apiErr) {
-        const errData = (apiErr as { data?: { authStatus?: unknown } })?.data;
-        if (!isBackendUnmountedError(apiErr) && isKnownAdminAuthStatus(errData?.authStatus)) {
-          if (isMounted()) {
-            setIsAdminUser(false);
-            setAdminAuthDiagnostic({
-              status: errData.authStatus,
-              message: null,
-              source: 'backend',
-            });
-          }
-          return;
-        }
-
-        // If PHP backend isn't mounted (e.g. local Vite-only preview), verify strictly via /admins/{uid} document read
-        try {
-          const { getFirestoreDb } = await import('../firebase/config');
-          const { doc, getDoc } = await import('firebase/firestore');
-          const db = await getFirestoreDb();
-          const adminSnap = await getDoc(doc(db, 'admins', user.uid));
-          const evalResult = evaluateAdminDocument({
-            emailVerified: user.emailVerified,
-            exists: adminSnap.exists(),
-            data: adminSnap.exists() ? (adminSnap.data() as { active?: unknown; role?: unknown }) : null,
-          });
-          if (isMounted()) {
-            setIsAdminUser(evalResult.isAdmin);
-            setAdminAuthDiagnostic({
-              status: evalResult.status,
-              message: null,
-              source: 'firestore',
-            });
-          }
-        } catch (firestoreErr) {
-          const classifiedStatus = classifyFirestoreAdminError(firestoreErr);
-          console.warn('Administrator verification rejected:', classifiedStatus);
-          if (isMounted()) {
-            setIsAdminUser(false);
-            setAdminAuthDiagnostic({
-              status: classifiedStatus,
-              message: null,
-              source: 'firestore',
-            });
-          }
-        }
-      } finally {
-        if (isMounted()) {
-          setIsAuthReady(true);
-        }
-      }
+      await verificationCoordinatorRef.current?.verifyUser(user);
     },
     []
   );
 
   const retryAdminVerification = useCallback(async () => {
-    await verifyAdminSessionForUser(latestAuthUserRef.current);
-  }, [verifyAdminSessionForUser]);
+    setAuthRequested(true);
+    await verificationCoordinatorRef.current?.retry();
+  }, []);
 
-  // 1. Track Firebase Auth & Verify Admin Role Server-Side via /api/auth/session
+  // 1a. Latch auth activation when admin, AI Studio, or auth-hint route is active
+  // (never tears down existing Firebase Auth listeners when navigating back to storefront routes)
   useEffect(() => {
+    if (!authRequested && (location.pathname.startsWith('/admin') || isAiStudioOpen || hasAuthHint())) {
+      setAuthRequested(true);
+    }
+  }, [authRequested, hasAuthHint, isAiStudioOpen, location.pathname]);
+
+  // 1b. Single-lifecycle Firebase Auth & server-side admin session verification
+  useEffect(() => {
+    if (!authRequested) {
+      return;
+    }
+
+    const coordinator = verificationCoordinatorRef.current;
+    coordinator?.resetForMount();
+
     let unsubAuth = () => {};
     let mounted = true;
+    if (!authInitializedRef.current) {
+      setIsAuthReady(false);
+      setAdminAuthDiagnostic({ status: 'checking', message: null, source: 'none' });
+    }
 
     const initAuth = async () => {
       try {
+        authInitializedRef.current = true;
         const { getFirebaseAuth } = await import('../firebase/config');
         const { onAuthStateChanged, getRedirectResult } = await import('firebase/auth');
         const auth = await getFirebaseAuth();
-        await getRedirectResult(auth).catch(() => null);
 
-        unsubAuth = onAuthStateChanged(auth, async (user) => {
+        let redirectErrorMessage: string | null = null;
+        try {
+          await getRedirectResult(auth);
+        } catch (redirectErr: unknown) {
+          redirectErrorMessage =
+            redirectErr instanceof Error
+              ? redirectErr.message
+              : 'Google redirect sign-in could not be completed. Please try signing in again.';
+          console.warn('Google redirect sign-in error:', redirectErr);
+        }
+
+        if (!mounted) return;
+        if (redirectErrorMessage) {
+          coordinator?.setRedirectError(redirectErrorMessage);
+        }
+
+        const unsub = onAuthStateChanged(auth, async (user) => {
           if (!mounted) return;
           if (!user) {
-            latestAuthUserRef.current = null;
-            setCurrentUser(null);
-            await verifyAdminSessionForUser(null, () => mounted);
+            try {
+              localStorage.removeItem(AUTH_HINT_KEY);
+            } catch {
+              // Storage unavailable
+            }
+            await verifyAdminSessionForUser(null);
             return;
+          }
+
+          try {
+            localStorage.setItem(AUTH_HINT_KEY, '1');
+          } catch {
+            // Storage unavailable
           }
 
           const mappedUser = {
@@ -402,10 +431,14 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
             displayName: user.displayName,
             emailVerified: user.emailVerified,
           };
-          latestAuthUserRef.current = mappedUser;
-          setCurrentUser(mappedUser);
-          await verifyAdminSessionForUser(mappedUser, () => mounted);
+          await verifyAdminSessionForUser(mappedUser);
         });
+
+        if (!mounted) {
+          unsub();
+          return;
+        }
+        unsubAuth = unsub;
       } catch (err) {
         console.error('Failed to initialize Firebase Auth:', err);
         if (mounted) {
@@ -419,9 +452,10 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     initAuth();
     return () => {
       mounted = false;
+      coordinator?.dispose();
       unsubAuth();
     };
-  }, [verifyAdminSessionForUser]);
+  }, [authRequested, verifyAdminSessionForUser]);
 
   // 2. Public Read-Only Storefront Sync (No orders, no coupon list, no unauth seeding)
   useEffect(() => {
@@ -902,6 +936,85 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     return confirmedOrder;
   };
 
+  // Initiates a server-side Pending order + Safepay checkout session; never clears cart before verified Paid webhook/reporter check.
+  const initiateOnlinePayment = async (
+    orderData: PlaceOrderPayload
+  ): Promise<{
+    order: Order;
+    checkoutUrl?: string;
+    trackingToken?: string;
+    alreadyPaid?: boolean;
+  }> => {
+    const response = await apiRequest<{
+      success: boolean;
+      order: Order;
+      checkoutUrl?: string;
+      trackingToken?: string;
+      alreadyPaid?: boolean;
+    }>('/api/payments/initiate', {
+      method: 'POST',
+      body: {
+        ...orderData,
+        paymentMethod: 'Safepay',
+      },
+    });
+
+    if (!response?.order?.id) {
+      throw new Error('Server did not return a payment order record.');
+    }
+
+    const initializedOrder: Order = {
+      ...response.order,
+      ...(response.trackingToken ? { trackingToken: response.trackingToken } : {}),
+    };
+
+    try {
+      sessionStorage.setItem('eirvan_last_order', JSON.stringify(initializedOrder));
+    } catch {
+      // sessionStorage restricted
+    }
+
+    setLastPlacedOrder(initializedOrder);
+    if (response.alreadyPaid || initializedOrder.paymentStatus === 'Paid') {
+      clearCart();
+    }
+
+    return {
+      order: initializedOrder,
+      checkoutUrl: response.checkoutUrl,
+      trackingToken: response.trackingToken,
+      alreadyPaid: Boolean(response.alreadyPaid),
+    };
+  };
+
+  const refreshOrderPaymentStatus = async (
+    orderNumber: string,
+    trackingToken: string
+  ): Promise<Order> => {
+    const params = new URLSearchParams({
+      orderNumber: orderNumber.trim().toUpperCase(),
+      trackingToken: trackingToken.trim(),
+    });
+    const res = await apiRequest<{ success: boolean; order: Order }>(
+      `/api/payments/status?${params.toString()}`,
+      { method: 'GET' }
+    );
+    if (!res?.order?.id) {
+      throw new Error('Unable to verify online payment status.');
+    }
+    const enrichedOrder: Order = {
+      ...res.order,
+      trackingToken,
+    };
+    try {
+      sessionStorage.setItem('eirvan_last_order', JSON.stringify(enrichedOrder));
+    } catch {
+      // sessionStorage restricted
+    }
+    setLastPlacedOrder(enrichedOrder);
+    return enrichedOrder;
+  };
+
   const updateOrderStatus = async (orderId: string, status: OrderStatus, adminNote?: string) => {
     const res = await apiRequest<{ order: Order }>(`/api/orders/${encodeURIComponent(orderId)}/status`, {
       method: 'PATCH',
@@ -943,6 +1056,12 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   };
 
   const signInWithGoogle = async (useRedirect = false) => {
+    try {
+      localStorage.setItem(AUTH_HINT_KEY, '1');
+    } catch {
+      // Storage unavailable
+    }
+    setAuthRequested(true);
     const { getFirebaseAuth } = await import('../firebase/config');
     const { GoogleAuthProvider, signInWithPopup, signInWithRedirect } = await import('firebase/auth');
     const auth = await getFirebaseAuth();
@@ -968,6 +1087,11 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   };
 
   const signOutUser = async () => {
+    try {
+      localStorage.removeItem(AUTH_HINT_KEY);
+    } catch {
+      // Storage unavailable
+    }
     const { getFirebaseAuth } = await import('../firebase/config');
     const { signOut } = await import('firebase/auth');
     const auth = await getFirebaseAuth();
@@ -1277,18 +1401,30 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     setShahiMixIngredients((prev) => prev.filter((i) => i.id !== ingredientId));
   };
 
-  const backfillCatalogToFirestore = async () => {
-    const res = await apiRequest<{ createdMissingDocs: number }>('/api/settings/backfill', {
-      method: 'POST',
-      requireAuth: true,
-      body: {
-        categories: INITIAL_CATEGORIES,
-        shahiBoxes: INITIAL_SHAHI_MIX_BOXES,
-        shahiIngredients: INITIAL_SHAHI_MIX_INGREDIENTS,
-        products: INITIAL_PRODUCTS,
-      },
-    });
-    return { createdMissingDocs: res.createdMissingDocs ?? 0 };
+  const backfillCatalogToFirestore = async (): Promise<CatalogBackfillReport> => {
+    try {
+      const res = await apiRequest<unknown>('/api/settings/backfill', {
+        method: 'POST',
+        requireAuth: true,
+        body: {
+          categories: INITIAL_CATEGORIES,
+          shahiBoxes: INITIAL_SHAHI_MIX_BOXES,
+          shahiIngredients: INITIAL_SHAHI_MIX_INGREDIENTS,
+          products: INITIAL_PRODUCTS,
+        },
+      });
+      return parseCatalogBackfillResponse(res, 200);
+    } catch (err) {
+      const apiErr = err as { status?: number; data?: unknown; message?: string };
+      if (apiErr?.data !== undefined) {
+        try {
+          return parseCatalogBackfillResponse(apiErr.data, apiErr.status ?? 500);
+        } catch {
+          // Malformed error payload: fall through and rethrow explicit failure
+        }
+      }
+      throw new Error(apiErr?.message || 'Catalog backfill request failed.');
+    }
   };
 
   return (
@@ -1347,6 +1483,8 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         applyCoupon,
         removeCoupon,
         placeOrder,
+        initiateOnlinePayment,
+        refreshOrderPaymentStatus,
         updateOrderStatus,
         submitWholesaleInquiry,
         updateWholesaleStatus,

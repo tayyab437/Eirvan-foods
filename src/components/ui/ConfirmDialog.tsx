@@ -1,5 +1,6 @@
-import React, { useEffect } from 'react';
+import React, { useRef } from 'react';
 import { AlertTriangle, X } from 'lucide-react';
+import { useDialogFocus } from '../../hooks/useDialogFocus';
 
 interface ConfirmDialogProps {
   open: boolean;
@@ -24,21 +25,17 @@ export const ConfirmDialog: React.FC<ConfirmDialogProps> = ({
   onConfirm,
   onCancel,
 }) => {
-  useEffect(() => {
-    if (!open) return;
-    const handleKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && !busy) {
-        onCancel();
-      }
-    };
-    window.addEventListener('keydown', handleKey);
-    return () => window.removeEventListener('keydown', handleKey);
-  }, [open, busy, onCancel]);
+  const dialogRef = useRef<HTMLDivElement>(null);
+
+  useDialogFocus(open, dialogRef, () => {
+    if (!busy) onCancel();
+  });
 
   if (!open) return null;
 
   return (
     <div
+      ref={dialogRef}
       className="fixed inset-0 z-[70] flex items-center justify-center p-4 bg-[#0A2536]/60 backdrop-blur-xs"
       role="alertdialog"
       aria-modal="true"
@@ -50,13 +47,14 @@ export const ConfirmDialog: React.FC<ConfirmDialogProps> = ({
         <div className="px-6 py-4 bg-[#FAF7F1] border-b border-[#E3DBCD] flex items-center justify-between">
           <div className="flex items-center space-x-2.5">
             <AlertTriangle
+              aria-hidden="true"
               className={`w-5 h-5 shrink-0 ${
                 tone === 'danger' ? 'text-rose-700' : 'text-[#0F354D]'
               }`}
             />
-            <h3 id="confirm-dialog-title" className="font-serif text-xl font-semibold text-[#0F354D]">
+            <h2 id="confirm-dialog-title" className="font-serif text-xl font-semibold text-[#0F354D]">
               {title}
-            </h3>
+            </h2>
           </div>
           <button
             type="button"
@@ -65,7 +63,7 @@ export const ConfirmDialog: React.FC<ConfirmDialogProps> = ({
             className="p-1.5 rounded-lg text-[#526372] hover:text-[#15222E] hover:bg-[#F1ECE2] transition-colors cursor-pointer disabled:opacity-50"
             aria-label="Close dialog"
           >
-            <X className="w-4 h-4" />
+            <X className="w-4 h-4" aria-hidden="true" />
           </button>
         </div>
 
@@ -78,6 +76,7 @@ export const ConfirmDialog: React.FC<ConfirmDialogProps> = ({
         <div className="px-6 py-4 bg-[#FAF7F1] border-t border-[#E3DBCD] flex items-center justify-end space-x-3">
           <button
             type="button"
+            data-autofocus="true"
             onClick={onCancel}
             disabled={busy}
             className="px-4 py-2 text-xs font-semibold uppercase tracking-wider text-[#15222E] bg-white border border-[#E3DBCD] rounded-xl hover:bg-[#F1ECE2] transition-colors cursor-pointer disabled:opacity-50"

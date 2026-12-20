@@ -3,7 +3,8 @@ import { Product, ProductVariant } from '../types';
 import { useStore } from '../context/StoreContext';
 import { Heart, Star, ShoppingBag, Eye, Check } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
-import { getCategoryFallbackImage, handleImageError } from '../utils/imageFallback';
+import { getCategoryFallbackImage } from '../utils/imageFallback';
+import { ResponsiveImage } from './ResponsiveImage';
 
 interface ProductCardProps {
   product: Product;
@@ -43,26 +44,37 @@ export const ProductCard: React.FC<ProductCardProps> = ({ product }) => {
   return (
     <article className="group bg-white rounded-2xl border border-[#E3DBCD] overflow-hidden hover:shadow-lg hover:border-[#0F354D]/35 transition-all duration-300 flex flex-col justify-between relative">
       {/* Top Image Area */}
-      <div
-        onClick={openDetail}
-        className="relative aspect-4/3 w-full bg-[#F1ECE2] overflow-hidden cursor-pointer"
-      >
-        <img
-          src={product.imageUrl || getCategoryFallbackImage(product.category)}
-          alt={product.name}
-          width="400"
-          height="300"
-          decoding="async"
-          loading="lazy"
-          onError={(e) => handleImageError(e, getCategoryFallbackImage(product.category))}
-          className="w-full h-full object-cover group-hover:scale-103 transition-transform duration-500"
-        />
+      <div className="relative aspect-4/3 w-full bg-[#F1ECE2] overflow-hidden">
+        <button
+          type="button"
+          onClick={openDetail}
+          aria-label={`View ${product.name}`}
+          className="block w-full h-full cursor-pointer text-left"
+        >
+          <ResponsiveImage
+            src={product.imageUrl || getCategoryFallbackImage(product.category)}
+            fallbackSrc={getCategoryFallbackImage(product.category)}
+            alt={product.name}
+            width={800}
+            height={597}
+            sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 25vw"
+            className="w-full h-full object-cover group-hover:scale-103 transition-transform duration-500"
+          />
+
+          {/* Subtle Hover View CTA */}
+          <span className="hidden sm:flex absolute inset-0 bg-[#0A2536]/15 opacity-0 group-hover:opacity-100 transition-opacity items-center justify-center pointer-events-none">
+            <span className="bg-white/95 text-[#0F354D] text-xs font-semibold px-3.5 py-1.5 rounded-xl shadow-md flex items-center space-x-1.5">
+              <Eye className="w-3.5 h-3.5" aria-hidden="true" />
+              <span>View Harvest</span>
+            </span>
+          </span>
+        </button>
 
         {/* Restrained Top-Left Status Label */}
         {(discountPercent || product.bestSeller) && (
           <div className="absolute top-3 left-3 flex flex-col gap-1 z-10 pointer-events-none">
             {discountPercent && (
-              <span className="bg-[#B5843A] text-white text-[10px] uppercase tracking-wider font-bold px-2 py-0.5 rounded-md">
+              <span className="bg-[#8A6123] text-white text-[10px] uppercase tracking-wider font-bold px-2 py-0.5 rounded-md">
                 {discountPercent}% Off
               </span>
             )}
@@ -83,21 +95,13 @@ export const ProductCard: React.FC<ProductCardProps> = ({ product }) => {
           }}
           className={`absolute top-3 right-3 p-2 rounded-xl backdrop-blur-md transition-all shadow-xs z-10 cursor-pointer ${
             isWishlisted
-              ? 'bg-rose-50 text-rose-600 border border-rose-200'
-              : 'bg-white/90 text-[#15222E] hover:bg-white hover:text-rose-600'
+              ? 'bg-rose-50 text-rose-700 border border-rose-200'
+              : 'bg-white/90 text-[#15222E] hover:bg-white hover:text-rose-700'
           }`}
           aria-label={isWishlisted ? `Remove ${product.name} from wishlist` : `Save ${product.name} to wishlist`}
         >
-          <Heart className={`w-4 h-4 ${isWishlisted ? 'fill-current' : ''}`} />
+          <Heart className={`w-4 h-4 ${isWishlisted ? 'fill-current' : ''}`} aria-hidden="true" />
         </button>
-
-        {/* Subtle Hover View CTA */}
-        <div className="hidden sm:flex absolute inset-0 bg-[#0A2536]/15 opacity-0 group-hover:opacity-100 transition-opacity items-center justify-center pointer-events-none">
-          <span className="bg-white/95 text-[#0F354D] text-xs font-semibold px-3.5 py-1.5 rounded-xl shadow-md flex items-center space-x-1.5">
-            <Eye className="w-3.5 h-3.5" />
-            <span>View Harvest</span>
-          </span>
-        </div>
       </div>
 
       {/* Card Body */}
@@ -105,7 +109,7 @@ export const ProductCard: React.FC<ProductCardProps> = ({ product }) => {
         <div>
           {/* Unboxed Metadata Row */}
           <div className="flex items-center justify-between text-[11px] text-[#526372] uppercase tracking-[0.12em] font-semibold mb-1.5 gap-2">
-            <span className="text-[#478A33] truncate">{product.categoryLabel}</span>
+            <span className="text-[#366C26] truncate">{product.categoryLabel}</span>
             {product.origin && (
               <span className="truncate max-w-[135px] text-[#526372] font-normal normal-case tracking-normal">
                 {product.origin.split(',')[0]}
@@ -117,7 +121,7 @@ export const ProductCard: React.FC<ProductCardProps> = ({ product }) => {
             <button
               type="button"
               onClick={openDetail}
-              className="text-left hover:text-[#478A33] transition-colors line-clamp-1 cursor-pointer w-full"
+              className="text-left hover:text-[#366C26] transition-colors line-clamp-1 cursor-pointer w-full"
             >
               {product.name}
             </button>
@@ -125,10 +129,11 @@ export const ProductCard: React.FC<ProductCardProps> = ({ product }) => {
 
           {/* Rating */}
           <div className="flex items-center space-x-1.5 mb-2.5">
-            <div className="flex text-[#B5843A]" aria-label={`Rated ${product.rating} out of 5`}>
+            <div role="img" className="flex text-[#8A6123]" aria-label={`Rated ${product.rating} out of 5`}>
               {[...Array(5)].map((_, i) => (
                 <Star
                   key={i}
+                  aria-hidden="true"
                   className={`w-3 h-3 ${
                     i < Math.floor(product.rating)
                       ? 'fill-current'
@@ -195,9 +200,9 @@ export const ProductCard: React.FC<ProductCardProps> = ({ product }) => {
                 </div>
                 <span className="text-[10px] text-[#526372] block">
                   {selectedVariant && selectedVariant.stock > 0 && product.inStock ? (
-                    <span className="text-[#478A33] font-semibold">In Stock</span>
+                    <span className="text-[#366C26] font-semibold">In Stock</span>
                   ) : (
-                    <span className="text-[#B5843A] font-semibold">Restocking</span>
+                    <span className="text-[#8A6123] font-semibold">Restocking</span>
                   )}
                   {selectedVariant?.sku ? ` · ${selectedVariant.sku}` : ''}
                 </span>
@@ -214,7 +219,7 @@ export const ProductCard: React.FC<ProductCardProps> = ({ product }) => {
               onClick={handleQuickAdd}
               className={`px-3.5 py-2 rounded-xl text-xs font-bold uppercase tracking-wider flex items-center space-x-1.5 transition-all cursor-pointer shrink-0 ${
                 addedAnimation
-                  ? 'bg-[#478A33] text-white'
+                  ? 'bg-[#366C26] text-white'
                   : selectedVariant.stock <= 0 || !product.inStock
                   ? 'bg-[#F1ECE2] text-[#526372] cursor-not-allowed'
                   : 'bg-[#0F354D] hover:bg-[#0A2536] text-white'
@@ -222,12 +227,12 @@ export const ProductCard: React.FC<ProductCardProps> = ({ product }) => {
             >
               {addedAnimation ? (
                 <>
-                  <Check className="w-3.5 h-3.5" />
+                  <Check className="w-3.5 h-3.5" aria-hidden="true" />
                   <span>Added</span>
                 </>
               ) : (
                 <>
-                  <ShoppingBag className="w-3.5 h-3.5" />
+                  <ShoppingBag className="w-3.5 h-3.5" aria-hidden="true" />
                   <span>Add</span>
                 </>
               )}

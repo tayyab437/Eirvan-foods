@@ -132,6 +132,7 @@ export const AdminDashboard: React.FC = () => {
         isAuthReady={isAuthReady}
         currentUser={currentUser}
         adminAuthStatus={adminAuthDiagnostic.status}
+        adminAuthMessage={adminAuthDiagnostic.message}
         retryAdminVerification={retryAdminVerification}
         signInWithGoogle={signInWithGoogle}
         signOutUser={signOutUser}

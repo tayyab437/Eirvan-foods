@@ -1,7 +1,8 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useRef } from 'react';
 import { Coupon } from '../../types';
 import { Plus, X } from 'lucide-react';
 import { ConfirmRequest } from './adminTypes';
+import { useDialogFocus } from '../../hooks/useDialogFocus';
 
 interface AdminCouponsTabProps {
   coupons: Coupon[];
@@ -35,15 +36,9 @@ export const AdminCouponsTab: React.FC<AdminCouponsTabProps> = ({
 }) => {
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [couponForm, setCouponForm] = useState<Coupon>(DEFAULT_COUPON);
+  const modalRef = useRef<HTMLDivElement>(null);
 
-  useEffect(() => {
-    if (!isModalOpen) return;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setIsModalOpen(false);
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [isModalOpen]);
+  useDialogFocus(isModalOpen, modalRef, () => setIsModalOpen(false));
 
   const handleSaveCoupon = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -174,6 +169,7 @@ export const AdminCouponsTab: React.FC<AdminCouponsTabProps> = ({
       {/* Create Coupon Modal */}
       {isModalOpen && (
         <div
+          ref={modalRef}
           role="dialog"
           aria-modal="true"
           aria-labelledby="coupon-modal-title"
@@ -185,7 +181,7 @@ export const AdminCouponsTab: React.FC<AdminCouponsTabProps> = ({
           <div className="relative w-full max-w-lg bg-white rounded-2xl shadow-2xl border border-[#E3DBCD] overflow-hidden my-8 flex flex-col">
             <div className="p-6 border-b border-[#E3DBCD] flex items-center justify-between bg-[#FAF7F1]">
               <div>
-                <span className="text-[11px] uppercase tracking-wider text-[#B5843A] font-bold">
+                <span className="text-[11px] uppercase tracking-wider text-[#8A6123] font-bold">
                   Promotional Offers
                 </span>
                 <h2 id="coupon-modal-title" className="font-serif text-2xl font-bold text-[#0F354D] mt-0.5">
@@ -194,6 +190,7 @@ export const AdminCouponsTab: React.FC<AdminCouponsTabProps> = ({
               </div>
               <button
                 type="button"
+                data-autofocus="true"
                 onClick={() => setIsModalOpen(false)}
                 aria-label="Close coupon modal"
                 className="p-2 rounded-lg hover:bg-[#F1ECE2] text-[#526372] cursor-pointer"
@@ -219,7 +216,7 @@ export const AdminCouponsTab: React.FC<AdminCouponsTabProps> = ({
                       code: e.target.value.toUpperCase().replace(/[^A-Z0-9_-]/g, ''),
                     })
                   }
-                  className="w-full p-2.5 rounded-xl border border-[#E3DBCD] bg-[#FAF7F1] focus:bg-white focus:outline-hidden font-mono font-bold uppercase"
+                  className="w-full p-2.5 rounded-xl border border-[#E3DBCD] bg-[#FAF7F1] focus:bg-white font-mono font-bold uppercase"
                 />
                 <p className="text-[10px] text-[#526372] mt-1">
                   Letters, numbers, and hyphens only.

@@ -159,3 +159,282 @@ export function isBackendUnmountedError(error: unknown): boolean {
   }
   return false;
 }
+
+export function resolveBackendSessionDiagnostic(session: {
+  authenticated?: boolean;
+  isAdmin?: boolean;
+  authStatus?: unknown;
+} | null | undefined): { isAdmin: boolean; diagnostic: AdminAuthDiagnostic } {
+  if (session?.authenticated === true && session?.isAdmin === true) {
+    return {
+      isAdmin: true,
+      diagnostic: { status: 'authorized', message: null, source: 'backend' },
+    };
+  }
+
+  if (session?.authenticated !== true) {
+    if (
+      isKnownAdminAuthStatus(session?.authStatus) &&
+      session.authStatus !== 'unauthenticated' &&
+      session.authStatus !== 'authorized'
+    ) {
+      return {
+        isAdmin: false,
+        diagnostic: { status: session.authStatus, message: null, source: 'backend' },
+      };
+    }
+    return {
+      isAdmin: false,
+      diagnostic: {
+        status: 'invalid_token',
+        message:
+          session?.authenticated === false
+            ? 'Your sign-in token was not accepted by the verification service. Please retry or sign in again.'
+            : 'Your backend session response could not be verified as authenticated. Please sign out and sign in again.',
+        source: 'backend',
+      },
+    };
+  }
+
+  return {
+    isAdmin: false,
+    diagnostic: {
+      status:
+        isKnownAdminAuthStatus(session?.authStatus) && session.authStatus !== 'authorized'
+          ? session.authStatus
+          : 'missing_admin_doc',
+      message: null,
+      source: 'backend',
+    },
+  };
+}
+
+export function resolveBackendErrorDiagnostic(error: unknown): {
+  shouldFallbackToFirestore: boolean;
+  diagnostic?: AdminAuthDiagnostic;
+} {
+  if (isBackendUnmountedError(error)) {
+    return { shouldFallbackToFirestore: true };
+  }
+
+  const errData = (error as { data?: { authStatus?: unknown } } | null)?.data;
+  const errStatus =
+    typeof error === 'object' && error !== null && 'status' in error
+      ? Number((error as { status?: unknown }).status)
+      : NaN;
+
+  if (isKnownAdminAuthStatus(errData?.authStatus)) {
+    return {
+      shouldFallbackToFirestore: false,
+      diagnostic: { status: errData.authStatus, message: null, source: 'backend' },
+    };
+  }
+
+  if (errStatus === 401 || (error instanceof Error && error.name === 'AuthTokenRetrievalError')) {
+    return {
+      shouldFallbackToFirestore: false,
+      diagnostic: {
+        status: 'invalid_token',
+        message: error instanceof Error ? error.message : null,
+        source: 'backend',
+      },
+    };
+  }
+
+  return {
+    shouldFallbackToFirestore: false,
+    diagnostic: { status: 'backend_error', message: null, source: 'backend' },
+  };
+}
+
+export interface AuthUserSummary {
+  uid: string;
+  email: string | null;
+  displayName: string | null;
+  emailVerified: boolean;
+}
+
+export interface AdminVerificationStatePatch {
+  currentUser?: AuthUserSummary | null;
+  isAdminUser?: boolean;
+  adminAuthDiagnostic?: AdminAuthDiagnostic;
+  isAuthReady?: boolean;
+}
+
+export interface AdminVerificationCoordinatorDeps {
+  fetchBackendSession: () => Promise<{
+    authenticated?: boolean;
+    isAdmin?: boolean;
+    authStatus?: unknown;
+  } | null | undefined>;
+  fetchFirestoreAdminDoc: (uid: string) => Promise<{
+    exists: boolean;
+    data?: { active?: unknown; role?: unknown } | null;
+  }>;
+  onStateChange: (patch: AdminVerificationStatePatch) => void;
+  onFirestoreError?: (status: AdminAuthStatus) => void;
+}
+
+export function createAdminVerificationCoordinator(deps: AdminVerificationCoordinatorDeps) {
+  let verificationSeq = 0;
+  let activeUid: string | null = null;
+  let activeUser: AuthUserSummary | null = null;
+  let pendingRedirectError: string | null = null;
+  let disposed = false;
+
+  const isCurrentRequest = (seq: number, expectedUid: string | null): boolean =>
+    !disposed && verificationSeq === seq && activeUid === expectedUid;
+
+  const mergeRedirectMessage = (
+    diagnostic: AdminAuthDiagnostic,
+    redirectError: string | null
+  ): AdminAuthDiagnostic => {
+    if (!redirectError) return diagnostic;
+    return {
+      ...diagnostic,
+      message: diagnostic.message
+        ? `${redirectError} (${diagnostic.message})`
+        : redirectError,
+    };
+  };
+
+  const setRedirectError = (message: string | null) => {
+    pendingRedirectError = message || null;
+  };
+
+  const verifyUser = async (user: AuthUserSummary | null): Promise<void> => {
+    if (disposed) return;
+
+    const seq = ++verificationSeq;
+    const expectedUid = user?.uid ?? null;
+    activeUid = expectedUid;
+    activeUser = user;
+
+    const redirectError = pendingRedirectError;
+    pendingRedirectError = null;
+
+    if (!user) {
+      deps.onStateChange({
+        currentUser: null,
+        isAdminUser: false,
+        adminAuthDiagnostic: {
+          status: 'unauthenticated',
+          message: redirectError,
+          source: 'none',
+        },
+        isAuthReady: true,
+      });
+      return;
+    }
+
+    // Clear stale authorization/diagnostic immediately when user changes or verification starts
+    deps.onStateChange({
+      currentUser: user,
+      isAdminUser: false,
+      adminAuthDiagnostic: {
+        status: 'checking',
+        message: redirectError,
+        source: 'none',
+      },
+      isAuthReady: false,
+    });
+
+    try {
+      const session = await deps.fetchBackendSession();
+      if (!isCurrentRequest(seq, expectedUid)) return;
+
+      const resolved = resolveBackendSessionDiagnostic(session);
+      deps.onStateChange({
+        isAdminUser: resolved.isAdmin,
+        adminAuthDiagnostic: mergeRedirectMessage(resolved.diagnostic, redirectError),
+        isAuthReady: true,
+      });
+    } catch (apiErr) {
+      if (!isCurrentRequest(seq, expectedUid)) return;
+
+      const fallbackCheck = resolveBackendErrorDiagnostic(apiErr);
+      if (!fallbackCheck.shouldFallbackToFirestore) {
+        deps.onStateChange({
+          isAdminUser: false,
+          adminAuthDiagnostic: mergeRedirectMessage(
+            fallbackCheck.diagnostic || {
+              status: 'backend_error',
+              message: null,
+              source: 'backend',
+            },
+            redirectError
+          ),
+          isAuthReady: true,
+        });
+        return;
+      }
+
+      try {
+        const adminSnap = await deps.fetchFirestoreAdminDoc(user.uid);
+        if (!isCurrentRequest(seq, expectedUid)) return;
+
+        const evalResult = evaluateAdminDocument({
+          emailVerified: user.emailVerified,
+          exists: adminSnap.exists,
+          data: adminSnap.exists ? adminSnap.data ?? null : null,
+        });
+        deps.onStateChange({
+          isAdminUser: evalResult.isAdmin,
+          adminAuthDiagnostic: mergeRedirectMessage(
+            {
+              status: evalResult.status,
+              message: null,
+              source: 'firestore',
+            },
+            redirectError
+          ),
+          isAuthReady: true,
+        });
+      } catch (firestoreErr) {
+        if (!isCurrentRequest(seq, expectedUid)) return;
+
+        const classifiedStatus = classifyFirestoreAdminError(firestoreErr);
+        deps.onFirestoreError?.(classifiedStatus);
+        deps.onStateChange({
+          isAdminUser: false,
+          adminAuthDiagnostic: mergeRedirectMessage(
+            {
+              status: classifiedStatus,
+              message: null,
+              source: 'firestore',
+            },
+            redirectError
+          ),
+          isAuthReady: true,
+        });
+      }
+    }
+  };
+
+  const retry = async (): Promise<void> => {
+    if (disposed) return;
+    await verifyUser(activeUser);
+  };
+
+  const dispose = (): void => {
+    disposed = true;
+    verificationSeq += 1;
+    activeUid = null;
+    activeUser = null;
+  };
+
+  const resetForMount = (): void => {
+    disposed = false;
+  };
+
+  return {
+    setRedirectError,
+    verifyUser,
+    retry,
+    dispose,
+    resetForMount,
+    getVerificationSeq: () => verificationSeq,
+    getActiveUid: () => activeUid,
+  };
+}
+

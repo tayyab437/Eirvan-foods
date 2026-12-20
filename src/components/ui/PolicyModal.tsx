@@ -1,7 +1,8 @@
-import React, { useEffect } from 'react';
+import React, { useRef } from 'react';
 import { X, Truck, RotateCcw, ShieldCheck } from 'lucide-react';
 import { StoreSettings } from '../../types';
 import { getStoreContactInfo } from '../../utils/storeSettings';
+import { useDialogFocus } from '../../hooks/useDialogFocus';
 
 export type PolicyTopic = 'cod' | 'freshness' | null;
 
@@ -13,16 +14,9 @@ interface PolicyModalProps {
 
 export const PolicyModal: React.FC<PolicyModalProps> = ({ topic, settings, onClose }) => {
   const contact = getStoreContactInfo(settings);
-  useEffect(() => {
-    if (!topic) return;
-    const handleKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        onClose();
-      }
-    };
-    window.addEventListener('keydown', handleKey);
-    return () => window.removeEventListener('keydown', handleKey);
-  }, [topic, onClose]);
+  const dialogRef = useRef<HTMLDivElement>(null);
+
+  useDialogFocus(Boolean(topic), dialogRef, onClose);
 
   if (!topic) return null;
 
@@ -30,6 +24,7 @@ export const PolicyModal: React.FC<PolicyModalProps> = ({ topic, settings, onClo
 
   return (
     <div
+      ref={dialogRef}
       className="fixed inset-0 z-[60] flex items-center justify-center p-4 bg-[#0A2536]/60 backdrop-blur-xs"
       role="dialog"
       aria-modal="true"
@@ -40,21 +35,22 @@ export const PolicyModal: React.FC<PolicyModalProps> = ({ topic, settings, onClo
         <div className="px-6 py-4 bg-[#0F354D] text-[#FAF7F1] flex items-center justify-between border-b border-[#0A2536]">
           <div className="flex items-center space-x-2.5">
             {isCod ? (
-              <Truck className="w-5 h-5 text-[#B5843A]" />
+              <Truck className="w-5 h-5 text-[#D9AA62]" aria-hidden="true" />
             ) : (
-              <RotateCcw className="w-5 h-5 text-[#478A33]" />
+              <RotateCcw className="w-5 h-5 text-[#78C860]" aria-hidden="true" />
             )}
-            <h3 id="policy-modal-title" className="font-serif text-xl font-semibold text-white">
+            <h2 id="policy-modal-title" className="font-serif text-xl font-semibold text-white">
               {isCod ? 'Cash on Delivery & Payment Protocol' : '7-Day Freshness & Return Guarantee'}
-            </h3>
+            </h2>
           </div>
           <button
             type="button"
+            data-autofocus="true"
             onClick={onClose}
-            className="p-1.5 rounded-lg text-[#FAF7F1]/75 hover:text-white hover:bg-white/10 transition-colors cursor-pointer"
+            className="p-1.5 rounded-lg text-[#FAF7F1]/80 hover:text-white hover:bg-white/10 transition-colors cursor-pointer"
             aria-label="Close policy dialog"
           >
-            <X className="w-5 h-5" />
+            <X className="w-5 h-5" aria-hidden="true" />
           </button>
         </div>
 
@@ -84,7 +80,7 @@ export const PolicyModal: React.FC<PolicyModalProps> = ({ topic, settings, onClo
                     href={contact.whatsappHref}
                     target="_blank"
                     rel="noreferrer"
-                    className="text-[#478A33] font-semibold underline"
+                    className="text-[#366C26] font-semibold underline"
                   >
                     WhatsApp
                   </a>
@@ -118,7 +114,7 @@ export const PolicyModal: React.FC<PolicyModalProps> = ({ topic, settings, onClo
                     href={contact.whatsappHref}
                     target="_blank"
                     rel="noreferrer"
-                    className="text-[#478A33] font-semibold underline"
+                    className="text-[#366C26] font-semibold underline"
                   >
                     WhatsApp ({contact.whatsapp})
                   </a>
@@ -134,7 +130,7 @@ export const PolicyModal: React.FC<PolicyModalProps> = ({ topic, settings, onClo
 
           <div className="pt-3 border-t border-[#E3DBCD] flex items-center justify-between text-xs text-[#526372]">
             <span className="inline-flex items-center space-x-1.5">
-              <ShieldCheck className="w-4 h-4 text-[#478A33]" />
+              <ShieldCheck className="w-4 h-4 text-[#366C26]" aria-hidden="true" />
               <span>Eirvan Foods Quality Standard</span>
             </span>
             <button

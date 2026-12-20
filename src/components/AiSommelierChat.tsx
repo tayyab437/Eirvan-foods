@@ -1,6 +1,7 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { useStore } from '../context/StoreContext';
 import { apiRequest } from '../services/apiClient';
+import { useDialogFocus } from '../hooks/useDialogFocus';
 import {
   X,
   Send,
@@ -29,6 +30,9 @@ export const AiSommelierChat: React.FC = () => {
   const [input, setInput] = useState('');
   const [loading, setLoading] = useState(false);
   const messagesEndRef = useRef<HTMLDivElement>(null);
+  const dialogRef = useRef<HTMLDivElement>(null);
+
+  useDialogFocus(isAiSommelierOpen, dialogRef, () => setIsAiSommelierOpen(false));
 
   const [messages, setMessages] = useState<ChatMessage[]>([
     {
@@ -49,17 +53,6 @@ export const AiSommelierChat: React.FC = () => {
       scrollToBottom();
     }
   }, [messages, isAiSommelierOpen]);
-
-  useEffect(() => {
-    if (!isAiSommelierOpen) return;
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        setIsAiSommelierOpen(false);
-      }
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [isAiSommelierOpen, setIsAiSommelierOpen]);
 
   if (!isAiSommelierOpen) return null;
 
@@ -161,6 +154,7 @@ export const AiSommelierChat: React.FC = () => {
 
   return (
     <div
+      ref={dialogRef}
       role="dialog"
       aria-modal="true"
       aria-labelledby="sommelier-dialog-title"
@@ -177,7 +171,10 @@ export const AiSommelierChat: React.FC = () => {
               <img
                 src="/assets/aistudio/Eirvan_Foods_Natural_Goodness_Logo_8d5cce5b.png"
                 alt="Eirvan Foods"
-                className="w-full h-full object-contain"
+                width={72}
+                height={48}
+                decoding="async"
+                className="w-full h-auto object-contain"
               />
             </div>
             <div>
@@ -188,11 +185,11 @@ export const AiSommelierChat: React.FC = () => {
                 >
                   Eirvan Nutrition Advisor
                 </h2>
-                <span className="text-[10px] font-bold uppercase tracking-wider bg-[#478A33] text-white px-2 py-0.5 rounded-md">
+                <span className="text-[10px] font-bold uppercase tracking-wider bg-[#366C26] text-white px-2 py-0.5 rounded-md">
                   Gemini AI
                 </span>
               </div>
-              <p className="text-[11px] text-[#FAF7F1]/80">
+              <p className="text-[11px] text-[#FAF7F1]/85">
                 Mountain harvests wisdom, clinical nutrition &amp; dietary guidance
               </p>
             </div>
@@ -202,26 +199,27 @@ export const AiSommelierChat: React.FC = () => {
             <button
               type="button"
               onClick={resetChat}
-              className="p-1.5 hover:bg-white/10 text-white/75 hover:text-white transition-colors cursor-pointer rounded-lg"
+              className="p-1.5 hover:bg-white/10 text-white/80 hover:text-white transition-colors cursor-pointer rounded-lg"
               aria-label="Reset Conversation"
               title="Reset Conversation"
             >
-              <RotateCcw className="w-4 h-4" />
+              <RotateCcw className="w-4 h-4" aria-hidden="true" />
             </button>
             <button
               type="button"
+              data-autofocus="true"
               onClick={() => setIsAiSommelierOpen(false)}
-              className="p-1.5 hover:bg-white/10 text-white/75 hover:text-white transition-colors cursor-pointer rounded-lg"
+              className="p-1.5 hover:bg-white/10 text-white/80 hover:text-white transition-colors cursor-pointer rounded-lg"
               aria-label="Close Nutrition Advisor"
             >
-              <X className="w-5 h-5" />
+              <X className="w-5 h-5" aria-hidden="true" />
             </button>
           </div>
         </div>
 
         {/* Specialized Role Switcher Bar */}
         <div className="bg-[#0A2536] px-4 py-2.5 border-b border-white/10 flex items-center justify-between text-xs overflow-x-auto">
-          <span className="text-[#FAF7F1]/75 text-[11px] uppercase tracking-wider hidden sm:inline mr-2 shrink-0">
+          <span className="text-[#FAF7F1]/80 text-[11px] uppercase tracking-wider hidden sm:inline mr-2 shrink-0">
             Specialist:
           </span>
           <div className="flex items-center space-x-2 shrink-0">
@@ -230,11 +228,11 @@ export const AiSommelierChat: React.FC = () => {
               onClick={() => handleRoleChange('nutritionist')}
               className={`px-3 py-1 text-[11px] rounded-lg tracking-wider transition-all flex items-center space-x-1.5 cursor-pointer ${
                 role === 'nutritionist'
-                  ? 'bg-[#478A33] text-white font-bold shadow-xs'
+                  ? 'bg-[#366C26] text-white font-bold shadow-xs'
                   : 'bg-white/10 text-[#FAF7F1] hover:bg-white/20'
               }`}
             >
-              <Sparkles className="w-3 h-3 text-[#B5843A]" />
+              <Sparkles className="w-3 h-3 text-[#D9AA62]" aria-hidden="true" />
               <span>Hakim Daniyal (Flash)</span>
             </button>
 
@@ -243,11 +241,11 @@ export const AiSommelierChat: React.FC = () => {
               onClick={() => handleRoleChange('dietary_analyst')}
               className={`px-3 py-1 text-[11px] rounded-lg tracking-wider transition-all flex items-center space-x-1.5 cursor-pointer ${
                 role === 'dietary_analyst'
-                  ? 'bg-[#478A33] text-white font-bold shadow-xs'
+                  ? 'bg-[#366C26] text-white font-bold shadow-xs'
                   : 'bg-white/10 text-[#FAF7F1] hover:bg-white/20'
               }`}
             >
-              <HeartPulse className="w-3 h-3 text-[#B5843A]" />
+              <HeartPulse className="w-3 h-3 text-[#D9AA62]" aria-hidden="true" />
               <span>Dr. Ayesha (Pro)</span>
             </button>
 
@@ -256,11 +254,11 @@ export const AiSommelierChat: React.FC = () => {
               onClick={() => handleRoleChange('quick_assistant')}
               className={`px-3 py-1 text-[11px] rounded-lg tracking-wider transition-all flex items-center space-x-1.5 cursor-pointer ${
                 role === 'quick_assistant'
-                  ? 'bg-[#478A33] text-white font-bold shadow-xs'
+                  ? 'bg-[#366C26] text-white font-bold shadow-xs'
                   : 'bg-white/10 text-[#FAF7F1] hover:bg-white/20'
               }`}
             >
-              <Zap className="w-3 h-3 text-[#B5843A]" />
+              <Zap className="w-3 h-3 text-[#D9AA62]" aria-hidden="true" />
               <span>Concierge (Lite)</span>
             </button>
           </div>
@@ -279,10 +277,10 @@ export const AiSommelierChat: React.FC = () => {
               >
                 <div
                   className={`w-7 h-7 rounded-lg flex items-center justify-center shrink-0 text-xs shadow-2xs ${
-                    isUser ? 'bg-[#0F354D] text-white' : 'bg-[#478A33] text-white'
+                    isUser ? 'bg-[#0F354D] text-white' : 'bg-[#366C26] text-white'
                   }`}
                 >
-                  {isUser ? <User className="w-3.5 h-3.5" /> : <Bot className="w-3.5 h-3.5" />}
+                  {isUser ? <User className="w-3.5 h-3.5" aria-hidden="true" /> : <Bot className="w-3.5 h-3.5" aria-hidden="true" />}
                 </div>
 
                 <div
@@ -296,7 +294,7 @@ export const AiSommelierChat: React.FC = () => {
 
                   <div
                     className={`mt-2 flex items-center justify-between text-[10px] tabular-nums ${
-                      isUser ? 'text-white/65' : 'text-[#526372]'
+                      isUser ? 'text-white/80' : 'text-[#526372]'
                     }`}
                   >
                     <span>{m.timestamp}</span>
@@ -313,8 +311,8 @@ export const AiSommelierChat: React.FC = () => {
 
           {loading && (
             <div className="flex items-center space-x-2.5">
-              <div className="w-7 h-7 rounded-lg bg-[#478A33] text-white flex items-center justify-center">
-                <Bot className="w-3.5 h-3.5" />
+              <div className="w-7 h-7 rounded-lg bg-[#366C26] text-white flex items-center justify-center">
+                <Bot className="w-3.5 h-3.5" aria-hidden="true" />
               </div>
               <div className="bg-white border border-[#E3DBCD] rounded-2xl px-4 py-3 flex items-center space-x-2">
                 <span className="text-xs text-[#526372]">Analyzing botanical nutrients...</span>
@@ -362,7 +360,7 @@ export const AiSommelierChat: React.FC = () => {
                 ? 'Eirvan Concierge (Shipping & Orders)'
                 : 'Hakim Daniyal (Nutrition & Harvest)'
             }...`}
-            className="flex-1 bg-[#FAF7F1] border border-[#E3DBCD] rounded-xl text-xs sm:text-sm px-4 py-2.5 text-[#15222E] focus:outline-hidden focus:border-[#0F354D]"
+            className="flex-1 bg-[#FAF7F1] border border-[#E3DBCD] rounded-xl text-xs sm:text-sm px-4 py-2.5 text-[#15222E] focus:border-[#0F354D]"
           />
           <button
             type="submit"
@@ -370,7 +368,7 @@ export const AiSommelierChat: React.FC = () => {
             className="p-2.5 bg-[#0F354D] hover:bg-[#0A2536] text-white rounded-xl disabled:opacity-40 transition-colors cursor-pointer shadow-xs"
             aria-label="Send message"
           >
-            <Send className="w-4 h-4" />
+            <Send className="w-4 h-4" aria-hidden="true" />
           </button>
         </form>
       </div>

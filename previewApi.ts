@@ -3,16 +3,29 @@ import crypto from 'node:crypto';
 import {
   INITIAL_PRODUCTS,
   INITIAL_CATEGORIES,
+  INITIAL_SHAHI_MIX_BOXES,
+  INITIAL_SHAHI_MIX_INGREDIENTS,
   INITIAL_SETTINGS,
   INITIAL_PRIVATE_SETTINGS,
 } from './src/data/mockData';
 import { sanitizePublicStoreSettings } from './src/utils/storeSettings';
+
+export interface PreviewGatewayConfig {
+  environment?: 'sandbox' | 'production';
+  apiKey?: string;
+  v1Secret?: string;
+  webhookSecret?: string;
+  baseUrl?: string;
+  checkoutUrl?: string;
+  redirectBaseUrl?: string;
+}
 
 export interface PreviewApiDeps {
   projectId: string;
   databaseId: string;
   verifyAdminBearerToken: (authHeader?: string) => Promise<{ uid: string; email?: string }>;
   fetchImpl?: typeof fetch;
+  safepayConfig?: PreviewGatewayConfig;
 }
 
 const VALID_DOC_ID = /^[a-zA-Z0-9_\-]+$/;
@@ -35,6 +48,7 @@ const PUBLIC_SETTINGS_FIELDS = [
   'freeShippingThreshold',
   'standardShippingRate',
   'codEnabled',
+  'onlinePaymentEnabled',
   'bankDetails',
   'announcementBarMessage',
   'announcementActive',
@@ -353,6 +367,15 @@ export function registerPreviewApiRoutes(app: Express, deps: PreviewApiDeps): vo
       extensions: { curl: true, openssl: true, json: true, mbstring: true },
       credentialsConfigured: true,
       geminiConfigured: Boolean(process.env.GEMINI_API_KEY),
+      paymentGatewayConfigured: Boolean(
+        (deps.safepayConfig?.apiKey || process.env.SAFEPAY_API_KEY) &&
+          (deps.safepayConfig?.v1Secret || process.env.SAFEPAY_V1_SECRET) &&
+          (deps.safepayConfig?.webhookSecret || process.env.SAFEPAY_WEBHOOK_SECRET)
+      ),
+      paymentGatewayEnvironment:
+        (deps.safepayConfig?.environment || process.env.SAFEPAY_ENVIRONMENT) === 'production'
+          ? 'production'
+          : 'sandbox',
       firestoreConnected,
       firestoreNote,
       timestamp: new Date().toISOString(),
@@ -653,30 +676,210 @@ export function registerPreviewApiRoutes(app: Express, deps: PreviewApiDeps): vo
   app.post('/api/settings/backfill', async (req: Request, res: Response) => {
     const admin = await requireAdmin(req, res);
     if (!admin) return;
-    try {
-      let createdMissingDocs = 0;
-      for (const prod of INITIAL_PRODUCTS) {
-        const existing = await fsGet('products', prod.id, admin.token);
-        if (!existing) {
-          await fsSet('products', prod.id, prod as unknown as Record<string, unknown>, admin.token);
-          createdMissingDocs++;
+
+    const input = (req.body && typeof req.body === 'object' && !Array.isArray(req.body)
+      ? req.body
+      : {}) as Record<string, unknown>;
+
+    const hasExplicitCollections =
+      'categories' in input ||
+      'shahiBoxes' in input ||
+      'shahi_boxes' in input ||
+      'shahiIngredients' in input ||
+      'shahi_ingredients' in input ||
+      'products' in input;
+
+    const rawCollections: Record<string, unknown> = hasExplicitCollections
+      ? {
+          categories: 'categories' in input ? input.categories : [],
+          shahi_boxes:
+            'shahiBoxes' in input
+              ? input.shahiBoxes
+              : 'shahi_boxes' in input
+                ? input.shahi_boxes
+                : [],
+          shahi_ingredients:
+            'shahiIngredients' in input
+              ? input.shahiIngredients
+              : 'shahi_ingredients' in input
+                ? input.shahi_ingredients
+                : [],
+          products: 'products' in input ? input.products : [],
+        }
+      : {
+          categories: INITIAL_CATEGORIES,
+          shahi_boxes: INITIAL_SHAHI_MIX_BOXES,
+          shahi_ingredients: INITIAL_SHAHI_MIX_INGREDIENTS,
+          products: INITIAL_PRODUCTS,
+        };
+
+    const created: Array<{ collection: string; id: string }> = [];
+    const skipped: Array<{ collection: string; id: string; reason: string }> = [];
+    const failed: Array<{ collection: string; id: string; status: number | null; error: string }> = [];
+    const createdIds: string[] = [];
+    const skippedIds: string[] = [];
+    const failedIds: string[] = [];
+
+    const classifyBackfillErr = (
+      err: unknown
+    ): { kind: 'already_exists' | 'failed'; status: number | null; error: string } => {
+      const e = err as { statusCode?: number; status?: number; message?: string };
+      const msg = String(e?.message || '').trim();
+      const statusCode = typeof e?.statusCode === 'number' ? e.statusCode : typeof e?.status === 'number' ? e.status : null;
+
+      if (statusCode === 409 || msg === 'ALREADY_EXISTS') {
+        return { kind: 'already_exists', status: 409, error: 'ALREADY_EXISTS' };
+      }
+
+      if (statusCode === 401 || statusCode === 403) {
+        return {
+          kind: 'failed',
+          status: statusCode,
+          error: `Firestore authorization failure (HTTP ${statusCode}).`,
+        };
+      }
+
+      if (statusCode !== null && statusCode >= 400) {
+        return {
+          kind: 'failed',
+          status: statusCode,
+          error: `Firestore write failure (HTTP ${statusCode}).`,
+        };
+      }
+
+      if (/network|fetch|timeout|timed out|econn|enotfound|socket/i.test(msg)) {
+        return {
+          kind: 'failed',
+          status: null,
+          error: 'Firestore network request failed.',
+        };
+      }
+
+      if (/service account|jwt|oauth|token|key/i.test(msg)) {
+        return {
+          kind: 'failed',
+          status: null,
+          error: 'Backend Google authentication failure.',
+        };
+      }
+
+      return {
+        kind: 'failed',
+        status: null,
+        error: 'Firestore document write failed.',
+      };
+    };
+
+    for (const [col, docs] of Object.entries(rawCollections)) {
+      if (!Array.isArray(docs)) {
+        const invalidId = `${col}#invalid`;
+        failed.push({
+          collection: col,
+          id: invalidId,
+          status: 422,
+          error: 'Collection payload must be a list of documents.',
+        });
+        failedIds.push(invalidId);
+        continue;
+      }
+
+      for (let idx = 0; idx < docs.length; idx++) {
+        const doc = docs[idx];
+        if (!doc || typeof doc !== 'object' || Array.isArray(doc)) {
+          const invalidId = `${col}#${idx}`;
+          failed.push({
+            collection: col,
+            id: invalidId,
+            status: 422,
+            error: 'Invalid catalog document payload.',
+          });
+          failedIds.push(invalidId);
+          continue;
+        }
+
+        const record = doc as Record<string, unknown>;
+        const rawId = record.id;
+        const docId =
+          typeof rawId === 'string' || typeof rawId === 'number'
+            ? cleanStr(String(rawId), 128)
+            : '';
+
+        if (col === 'categories' && docId === 'all') {
+          continue;
+        }
+
+        if (!docId || !VALID_DOC_ID.test(docId)) {
+          const invalidId = docId || `${col}#${idx}`;
+          failed.push({
+            collection: col,
+            id: invalidId,
+            status: 422,
+            error: 'Invalid or missing document ID.',
+          });
+          failedIds.push(invalidId);
+          continue;
+        }
+
+        try {
+          await fsCreate(col, docId, record, admin.token);
+          created.push({ collection: col, id: docId });
+          createdIds.push(docId);
+        } catch (err) {
+          const classified = classifyBackfillErr(err);
+          if (classified.kind === 'already_exists') {
+            skipped.push({ collection: col, id: docId, reason: 'ALREADY_EXISTS' });
+            skippedIds.push(docId);
+          } else {
+            failed.push({
+              collection: col,
+              id: docId,
+              status: classified.status,
+              error: classified.error,
+            });
+            failedIds.push(docId);
+          }
         }
       }
-      for (const cat of INITIAL_CATEGORIES) {
-        if (cat.id === 'all') continue;
-        const existing = await fsGet('categories', cat.id, admin.token);
-        if (!existing) {
-          await fsSet('categories', cat.id, cat as unknown as Record<string, unknown>, admin.token);
-          createdMissingDocs++;
-        }
-      }
-      return res.json({ success: true, createdMissingDocs });
-    } catch (err: any) {
-      return res.status(err?.statusCode || 500).json({
-        success: false,
-        error: err?.message || 'Catalog backfill failed.',
-      });
     }
+
+    const totalCreated = created.length;
+    const totalSkipped = skipped.length;
+    const totalFailed = failed.length;
+    const totalAttempted = totalCreated + totalSkipped + totalFailed;
+    const success = totalFailed === 0;
+
+    let httpStatus = 200;
+    if (totalFailed > 0) {
+      httpStatus = totalCreated > 0 || totalSkipped > 0 ? 207 : 500;
+    }
+
+    let errorSummary: string | null = null;
+    if (totalFailed > 0) {
+      const uniqueReasons = Array.from(new Set(failed.map((f) => f.error))).slice(0, 3);
+      errorSummary = `${totalFailed} of ${totalAttempted} catalog document write(s) failed: ${uniqueReasons.join('; ')}`;
+    }
+
+    const body: Record<string, unknown> = {
+      success,
+      created,
+      skipped,
+      failed,
+      createdIds,
+      skippedIds,
+      failedIds,
+      totalAttempted,
+      totalCreated,
+      totalSkipped,
+      totalFailed,
+      errorSummary,
+      createdMissingDocs: totalCreated,
+    };
+
+    if (errorSummary !== null) {
+      body.error = errorSummary;
+    }
+
+    return res.status(httpStatus).json(body);
   });
 
   // Products CRUD
@@ -962,6 +1165,685 @@ export function registerPreviewApiRoutes(app: Express, deps: PreviewApiDeps): vo
       });
     } catch (err: any) {
       return res.status(500).json({ success: false, error: err?.message || 'Tracking lookup failed.' });
+    }
+  });
+
+  // Safepay Online Payment Preview Routes (Server-side secret + Reporter verification parity)
+  const extractGatewayScalar = (value: unknown): string => {
+    if (typeof value === 'string') return value.trim();
+    if (typeof value === 'number' && Number.isFinite(value)) return String(value).trim();
+    if (value && typeof value === 'object' && !Array.isArray(value)) {
+      const obj = value as Record<string, unknown>;
+      for (const k of ['value', 'token', 'id', 'reference']) {
+        const v = obj[k];
+        if (typeof v === 'string' && v.trim()) return v.trim();
+        if (typeof v === 'number' && Number.isFinite(v)) return String(v).trim();
+      }
+    }
+    return '';
+  };
+
+  const firstNonEmptyGatewayString = (...candidates: unknown[]): string => {
+    for (const c of candidates) {
+      const s = extractGatewayScalar(c);
+      if (s) return s;
+    }
+    return '';
+  };
+
+  const parseRfc3339UtcSeconds = (tsRaw: string): number | null => {
+    const m = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2})(?:\.\d{1,9})?(Z|[+-]00:00)$/.exec(tsRaw.trim());
+    if (!m) return null;
+    const ms = Date.parse(`${m[1]}-${m[2]}-${m[3]}T${m[4]}:${m[5]}:${m[6]}Z`);
+    if (!Number.isFinite(ms) || ms <= 0) return null;
+    const check = new Date(ms);
+    if (
+      check.getUTCFullYear() !== Number(m[1]) ||
+      check.getUTCMonth() + 1 !== Number(m[2]) ||
+      check.getUTCDate() !== Number(m[3])
+    ) {
+      return null;
+    }
+    return Math.floor(ms / 1000);
+  };
+
+  const getGatewayConfig = () => {
+    const envRaw = String(deps.safepayConfig?.environment || process.env.SAFEPAY_ENVIRONMENT || 'sandbox')
+      .trim()
+      .toLowerCase();
+    const environment: 'sandbox' | 'production' = envRaw === 'production' ? 'production' : 'sandbox';
+    const baseUrlGateway = String(
+      deps.safepayConfig?.baseUrl ||
+        process.env.SAFEPAY_BASE_URL ||
+        (environment === 'production' ? 'https://api.getsafepay.com' : 'https://sandbox.api.getsafepay.com')
+    ).replace(/\/+$/, '');
+    const defaultCheckout =
+      environment === 'production'
+        ? 'https://www.getsafepay.com/components'
+        : 'https://sandbox.api.getsafepay.com/components';
+    const checkoutUrlGateway = String(
+      deps.safepayConfig?.checkoutUrl || process.env.SAFEPAY_CHECKOUT_URL || defaultCheckout
+    ).replace(/\/+$/, '');
+    const redirectBaseUrl = String(
+      deps.safepayConfig?.redirectBaseUrl ||
+        process.env.SAFEPAY_REDIRECT_BASE_URL ||
+        'https://www.eirvanfoods.com'
+    ).replace(/\/+$/, '');
+    return {
+      environment,
+      apiKey: String(deps.safepayConfig?.apiKey || process.env.SAFEPAY_API_KEY || '').trim(),
+      v1Secret: String(deps.safepayConfig?.v1Secret || process.env.SAFEPAY_V1_SECRET || '').trim(),
+      webhookSecret: String(deps.safepayConfig?.webhookSecret || process.env.SAFEPAY_WEBHOOK_SECRET || '').trim(),
+      baseUrl: baseUrlGateway,
+      checkoutUrl: checkoutUrlGateway,
+      redirectBaseUrl,
+    };
+  };
+
+  const isGatewayConfigured = () => {
+    const cfg = getGatewayConfig();
+    return Boolean(cfg.apiKey && cfg.v1Secret && cfg.webhookSecret);
+  };
+
+  const verifySafepayHmac = (rawBody: string, signatureHeader: string, timestampHeader: string) => {
+    const cfg = getGatewayConfig();
+    if (!cfg.webhookSecret) {
+      return { valid: false, reason: 'Webhook secret not configured.' };
+    }
+    const sig = signatureHeader.trim();
+    const tsRaw = timestampHeader.trim();
+    if (!sig || !tsRaw) {
+      return { valid: false, reason: 'Missing Safepay signature or timestamp headers.' };
+    }
+    const sigMatch = /^sha256=([a-f0-9]{64})$/.exec(sig);
+    if (!sigMatch) {
+      return { valid: false, reason: 'Malformed Safepay v2 signature format; expected sha256=<64-hex>.' };
+    }
+    const receivedHex = sigMatch[1];
+    const parsedTs = parseRfc3339UtcSeconds(tsRaw);
+    if (parsedTs === null) {
+      return { valid: false, reason: 'Malformed webhook timestamp header; expected UTC RFC 3339.' };
+    }
+    const nowSec = Math.floor(Date.now() / 1000);
+    if (Math.abs(nowSec - parsedTs) > 300) {
+      return { valid: false, reason: 'Webhook timestamp outside allowed tolerance window.' };
+    }
+    const decodedSecret = Buffer.from(cfg.webhookSecret, 'base64');
+    if (decodedSecret.length === 0) {
+      return { valid: false, reason: 'Invalid configured base64 webhook secret.' };
+    }
+    const computedHex = crypto.createHmac('sha256', decodedSecret).update(`${tsRaw}.${rawBody}`).digest('hex');
+    if (computedHex.length !== receivedHex.length) {
+      return { valid: false, reason: 'Webhook HMAC signature mismatch.' };
+    }
+    const valid = crypto.timingSafeEqual(Buffer.from(computedHex, 'utf8'), Buffer.from(receivedHex, 'utf8'));
+    return valid ? { valid: true, reason: 'ok' } : { valid: false, reason: 'Webhook HMAC signature mismatch.' };
+  };
+
+  const evaluateGatewayPayload = (
+    trackerData: Record<string, any>,
+    order: Record<string, any>,
+    webhookEventType = ''
+  ) => {
+    const expectedTracker = String(order.gatewayTrackerToken || '').trim();
+    const reportedTracker = firstNonEmptyGatewayString(
+      trackerData.tracker?.token,
+      trackerData.tracker,
+      trackerData.token
+    );
+    if (expectedTracker && reportedTracker && expectedTracker !== reportedTracker) {
+      return {
+        status: 'Failed' as const,
+        gatewayRef: '',
+        mismatchReason: 'Gateway tracker mismatch during verification.',
+      };
+    }
+
+    const rawState = firstNonEmptyGatewayString(
+      trackerData.state,
+      trackerData.status,
+      trackerData.tracker?.state,
+      trackerData.charge?.state
+    ).toUpperCase();
+    const gatewayRef = firstNonEmptyGatewayString(
+      trackerData.reference,
+      trackerData.charge?.token,
+      trackerData.charge?.id,
+      trackerData.payment_method?.reference,
+      reportedTracker
+    );
+
+    const eventType = webhookEventType.trim().toLowerCase();
+    const informationalEvents = new Set([
+      'payment.created',
+      'payment.pending_authorization',
+      'payment.authorized',
+      'refund.created',
+      'refund.failed',
+      'refund.canceled',
+      'refund.cancelled',
+    ]);
+    if (eventType && informationalEvents.has(eventType)) {
+      return { status: 'Pending' as const, gatewayRef, mismatchReason: null as string | null };
+    }
+
+    let mappedStatus: 'Paid' | 'Failed' | 'Cancelled' | 'Expired' | 'Refunded' | 'Disputed' | 'Pending' = 'Pending';
+    if (['TRACKER_ENDED', 'PAID', 'COMPLETED', 'SETTLED'].includes(rawState)) mappedStatus = 'Paid';
+    else if (['TRACKER_CANCELLED', 'CANCELLED', 'CANCELED'].includes(rawState)) mappedStatus = 'Cancelled';
+    else if (['TRACKER_EXPIRED', 'EXPIRED'].includes(rawState)) mappedStatus = 'Expired';
+    else if (['TRACKER_FAILED', 'FAILED', 'DECLINED'].includes(rawState)) mappedStatus = 'Failed';
+    else if (['REFUNDED', 'PARTIALLY_REFUNDED', 'TRACKER_REFUNDED'].includes(rawState)) mappedStatus = 'Refunded';
+    else if (['DISPUTED', 'CHARGEBACK'].includes(rawState)) mappedStatus = 'Disputed';
+
+    if (
+      ['refund.completed', 'refund.succeeded', 'refund.settled', 'payment.refunded', 'payment.refund_partial'].includes(
+        eventType
+      )
+    ) {
+      mappedStatus = 'Refunded';
+    } else if (['dispute.created', 'charge.disputed', 'payment.disputed'].includes(eventType)) {
+      mappedStatus = 'Disputed';
+    } else if (mappedStatus === 'Pending') {
+      if (['payment.failed', 'payment.rejected'].includes(eventType)) mappedStatus = 'Failed';
+      else if (['payment.cancelled', 'payment.canceled'].includes(eventType)) mappedStatus = 'Cancelled';
+      else if (eventType === 'payment.expired') mappedStatus = 'Expired';
+    }
+
+    const currency = firstNonEmptyGatewayString(
+      trackerData.currency,
+      trackerData.purchase_totals?.quote_amount?.currency,
+      trackerData.purchase_totals?.base_amount?.currency,
+      trackerData.tracker?.currency,
+      trackerData.charge?.currency
+    ).toUpperCase();
+    if (currency && currency !== 'PKR') {
+      return {
+        status: 'Failed' as const,
+        gatewayRef,
+        mismatchReason: `Currency mismatch: expected PKR, received ${currency}.`,
+      };
+    }
+
+    const expectedPaisas = Math.max(0, Math.round(Number(order.totalAmount || 0) * 100));
+    const rawAmt =
+      trackerData.purchase_totals?.quote_amount?.amount ??
+      trackerData.purchase_totals?.base_amount?.amount ??
+      trackerData.tracker?.amount ??
+      trackerData.charge?.amount ??
+      trackerData.amount ??
+      null;
+    if (rawAmt !== null && rawAmt !== undefined && rawAmt !== '' && Number.isFinite(Number(rawAmt))) {
+      const reportedPaisas = Math.round(Number(rawAmt));
+      if (reportedPaisas !== expectedPaisas) {
+        return {
+          status: 'Failed' as const,
+          gatewayRef,
+          mismatchReason: `Amount mismatch: expected ${expectedPaisas} paisas, received ${reportedPaisas} paisas.`,
+        };
+      }
+    } else if (mappedStatus === 'Paid') {
+      return {
+        status: 'Failed' as const,
+        gatewayRef,
+        mismatchReason: 'Missing verified gateway amount during Paid check.',
+      };
+    }
+
+    const metaOrderId = firstNonEmptyGatewayString(
+      trackerData.metadata?.order_id,
+      trackerData.charge?.metadata?.order_id,
+      trackerData.order_id
+    );
+    if (metaOrderId && order.orderNumber && metaOrderId !== String(order.orderNumber).trim()) {
+      return {
+        status: 'Failed' as const,
+        gatewayRef,
+        mismatchReason: `Order reference mismatch: expected ${order.orderNumber}, got ${metaOrderId}.`,
+      };
+    }
+
+    return { status: mappedStatus, gatewayRef, mismatchReason: null as string | null };
+  };
+
+  const fetchGatewayTracker = async (trackerToken: string) => {
+    const cfg = getGatewayConfig();
+    const resp = await fetchFn(`${cfg.baseUrl}/reporter/api/v1/payments/${encodeURIComponent(trackerToken)}`, {
+      method: 'GET',
+      headers: {
+        Accept: 'application/json',
+        'X-SFPY-MERCHANT-SECRET': cfg.v1Secret,
+      },
+    });
+    if (!resp.ok) {
+      throw new Error(`Safepay reporter verification failed (${resp.status}).`);
+    }
+    const json = (await resp.json()) as Record<string, any>;
+    return (json?.data && typeof json.data === 'object' ? json.data : json) as Record<string, any>;
+  };
+
+  const applyGatewayOutcomePreview = async (
+    order: Record<string, any>,
+    evaluation: { status: string; gatewayRef: string; mismatchReason: string | null },
+    eventId: string | null,
+    trackerToken: string,
+    eventType = ''
+  ) => {
+    const orderId = String(order.id);
+    if (eventId) {
+      const replay = await fsGet('payment_events', eventId);
+      if (replay) {
+        return order;
+      }
+    }
+
+    const nowIso = new Date().toISOString();
+    const notes = Array.isArray(order.internalNotes) ? [...order.internalNotes] : [];
+    if (evaluation.mismatchReason) {
+      notes.push(`[${nowIso.slice(0, 10)}] Gateway verification flagged: ${evaluation.mismatchReason}`);
+    }
+
+    const patch: Record<string, unknown> = {};
+    const alreadyProcessed = Boolean(order.paymentProcessed);
+
+    if (evaluation.status === 'Paid') {
+      if (!alreadyProcessed) {
+        patch.paymentStatus = 'Paid';
+        patch.orderStatus = 'Confirmed';
+        patch.paymentProcessed = true;
+        patch.stockDeducted = true;
+        patch.fulfillmentReviewRequired = false;
+        patch.paidAt = nowIso;
+        patch.gatewayTransactionRef = evaluation.gatewayRef;
+        patch.paymentReference = evaluation.gatewayRef;
+        patch.internalNotes = notes;
+      }
+    } else if (['Failed', 'Cancelled', 'Expired'].includes(evaluation.status)) {
+      if (!alreadyProcessed && (order.paymentStatus || 'Pending') === 'Pending') {
+        notes.push(`[${nowIso.slice(0, 10)}] Online payment closed with state: ${evaluation.status}`);
+        patch.paymentStatus = evaluation.status;
+        patch.orderStatus = 'Cancelled';
+        patch.paymentProcessed = false;
+        patch.stockDeducted = false;
+        patch.gatewayTransactionRef = evaluation.gatewayRef;
+        patch.internalNotes = notes;
+      }
+    } else if (['Refunded', 'Disputed'].includes(evaluation.status)) {
+      notes.push(`[${nowIso.slice(0, 10)}] Gateway event reported status: ${evaluation.status}`);
+      patch.paymentStatus = evaluation.status;
+      if (
+        evaluation.status === 'Refunded' &&
+        ['Pending', 'Confirmed', 'Processing', 'Packed'].includes(String(order.orderStatus || 'Pending'))
+      ) {
+        patch.orderStatus = 'Cancelled';
+        patch.stockRestored = true;
+      }
+      patch.gatewayTransactionRef = evaluation.gatewayRef || order.gatewayTransactionRef || '';
+      patch.internalNotes = notes;
+    }
+
+    let updated = order;
+    if (Object.keys(patch).length > 0) {
+      updated = await fsPatch('orders', orderId, patch);
+    }
+    if (eventId) {
+      try {
+        await fsCreate('payment_events', eventId, {
+          eventId,
+          eventType,
+          provider: 'safepay',
+          orderId,
+          orderNumber: String(order.orderNumber || ''),
+          trackerToken,
+          status: evaluation.status,
+          processedAt: nowIso,
+        });
+      } catch {
+        // Already recorded under race
+      }
+    }
+    return updated;
+  };
+
+  app.post('/api/payments/initiate', async (req: Request, res: Response) => {
+    const input = (req.body || {}) as Record<string, any>;
+    const customerName = cleanStr(input.customerName, 100);
+    const rawPhone = cleanStr(input.customerPhone, 30);
+    const customerPhone = normalizePakistaniPhone(rawPhone);
+    const city = cleanStr(input.city, 50);
+    const address = cleanStr(input.address, 300);
+    const rawItems = Array.isArray(input.items) ? input.items : [];
+
+    if (!customerName || !isValidPakistaniMobile(customerPhone) || !city || !address || rawItems.length === 0) {
+      return res.status(422).json({
+        success: false,
+        error: 'Complete shipping details, valid Pakistani mobile, and at least one item are required.',
+      });
+    }
+
+    if (!isGatewayConfigured()) {
+      return res.status(503).json({
+        success: false,
+        error: 'Online card and wallet checkout is not configured yet. Please select Cash on Delivery or Direct Bank Transfer.',
+      });
+    }
+
+    const cfg = getGatewayConfig();
+    try {
+      const settingsDoc =
+        (await fsGet('public_settings', 'main')) || (await fsGet('settings', 'main')) || INITIAL_SETTINGS;
+
+      let subtotal = 0;
+      const verifiedItems: Array<Record<string, unknown>> = [];
+      for (const item of rawItems) {
+        const qty = Math.max(1, Math.min(100, Math.round(Number(item?.quantity ?? 1))));
+        const prod = item?.productId ? await fsGet('products', String(item.productId)) : null;
+        const variant = Array.isArray(prod?.variants)
+          ? prod.variants.find((v: any) => v.id === item.variantId) || prod.variants[0]
+          : null;
+        const unitPrice = variant ? Number(variant.salePrice || variant.price || 0) : Number(item?.price || 0);
+        if (unitPrice <= 0) {
+          return res.status(422).json({ success: false, error: 'Invalid cart item pricing.' });
+        }
+        const lineSubtotal = unitPrice * qty;
+        subtotal += lineSubtotal;
+        verifiedItems.push({
+          productId: cleanStr(item?.productId, 128),
+          productName: cleanStr(prod?.name || item?.productName || 'Eirvan Harvest', 200),
+          variantId: cleanStr(item?.variantId, 128),
+          variantWeight: cleanStr(variant?.weight || item?.weight || '', 80),
+          sku: cleanStr(variant?.sku || item?.sku || '', 64),
+          price: unitPrice,
+          quantity: qty,
+          subtotal: lineSubtotal,
+          imageUrl: cleanStr(prod?.imageUrl || item?.imageUrl || '', 500),
+        });
+      }
+
+      let discountAmount = 0;
+      const couponCode = cleanStr(input.couponCode || '', 30)
+        .toUpperCase()
+        .replace(/[^A-Z0-9_\-]/g, '');
+      if (couponCode) {
+        const coupon = await fsGet('coupons', couponCode);
+        if (coupon && coupon.isActive && subtotal >= Number(coupon.minOrderAmount || 0)) {
+          const val = Number(coupon.discountValue || 0);
+          discountAmount =
+            coupon.discountType === 'percentage' ? Math.round((subtotal * val) / 100) : Math.min(subtotal, Math.round(val));
+        }
+      }
+
+      const threshold = Number(settingsDoc.freeShippingThreshold ?? 3500);
+      const stdShipping = Number(settingsDoc.standardShippingRate ?? 250);
+      const shippingFee = subtotal >= threshold ? 0 : stdShipping;
+      const totalAmount = Math.max(0, subtotal + shippingFee - discountAmount);
+
+      const orderId = `ord-${Date.now()}-${crypto.randomBytes(3).toString('hex')}`;
+      const orderNumber = `ZDS-${new Date().getFullYear()}-${String(Math.floor(1000 + Math.random() * 9000))}`;
+      const trackingToken = crypto.randomBytes(16).toString('hex');
+      const trackingTokenHash = crypto.createHash('sha256').update(trackingToken).digest('hex');
+
+      const orderDoc: Record<string, unknown> = {
+        id: orderId,
+        orderNumber,
+        customerName,
+        customerPhone: rawPhone,
+        normalizedPhone: customerPhone,
+        city,
+        province: cleanStr(input.province || 'Punjab', 50),
+        address,
+        items: verifiedItems,
+        subtotal,
+        shippingFee,
+        discountAmount,
+        couponCode: couponCode || '',
+        totalAmount,
+        paymentMethod: 'Safepay',
+        paymentStatus: 'Pending',
+        orderStatus: 'Pending',
+        paymentProcessed: false,
+        stockDeducted: false,
+        stockRestored: false,
+        gatewayProvider: 'safepay',
+        gatewayEnvironment: cfg.environment,
+        createdAt: new Date().toISOString(),
+        trackingTokenHash,
+      };
+
+      await fsCreate('orders', orderId, orderDoc);
+
+      const trackerResp = await fetchFn(`${cfg.baseUrl}/order/payments/v3/`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Accept: 'application/json',
+          'X-SFPY-MERCHANT-SECRET': cfg.v1Secret,
+        },
+        body: JSON.stringify({
+          merchant_api_key: cfg.apiKey,
+          intent: 'CYBERSOURCE',
+          mode: 'payment',
+          currency: 'PKR',
+          amount: Math.round(totalAmount * 100),
+          metadata: { order_id: orderNumber, order_doc_id: orderId },
+        }),
+      });
+      if (!trackerResp.ok) {
+        return res.status(502).json({ success: false, error: 'Unable to initialize Safepay payment session.' });
+      }
+      const trackerJson = (await trackerResp.json()) as Record<string, any>;
+      const trackerToken = String(trackerJson?.data?.token ?? trackerJson?.data?.tracker?.token ?? '').trim();
+      if (!trackerToken) {
+        return res.status(502).json({ success: false, error: 'Safepay did not return a valid session tracker.' });
+      }
+
+      const tbtResp = await fetchFn(`${cfg.baseUrl}/client/passport/v1/token`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Accept: 'application/json',
+          'X-SFPY-MERCHANT-SECRET': cfg.v1Secret,
+        },
+        body: '{}',
+      });
+      if (!tbtResp.ok) {
+        return res.status(502).json({ success: false, error: 'Unable to authenticate hosted checkout token.' });
+      }
+      const tbtJson = (await tbtResp.json()) as Record<string, any>;
+      const tbt = String(typeof tbtJson?.data === 'string' ? tbtJson.data : tbtJson?.data?.token ?? '').trim();
+      if (!tbt) {
+        return res.status(502).json({ success: false, error: 'Safepay did not return a checkout session token.' });
+      }
+
+      const redirectUrl = `${cfg.redirectBaseUrl}/track?gatewayReturn=1&ref=${encodeURIComponent(orderNumber)}&token=${encodeURIComponent(trackingToken)}`;
+      const cancelUrl = `${cfg.redirectBaseUrl}/checkout?gatewayCancelled=1&ref=${encodeURIComponent(orderNumber)}&token=${encodeURIComponent(trackingToken)}`;
+      const checkoutUrl = `${cfg.checkoutUrl}?${new URLSearchParams({
+        env: cfg.environment,
+        beacon: trackerToken,
+        tbt,
+        source: 'hosted',
+        order_id: orderNumber,
+        redirect_url: redirectUrl,
+        cancel_url: cancelUrl,
+      }).toString()}`;
+
+      await fsPatch('orders', orderId, {
+        gatewayTrackerToken: trackerToken,
+        gatewayCheckoutUrl: checkoutUrl,
+        gatewayEnvironment: cfg.environment,
+      });
+
+      const publicOrder: Record<string, unknown> = {
+        ...orderDoc,
+        gatewayTrackerToken: trackerToken,
+      };
+      delete publicOrder.trackingTokenHash;
+      delete publicOrder.normalizedPhone;
+      return res.status(201).json({
+        success: true,
+        order: publicOrder,
+        checkoutUrl,
+        trackerToken,
+        trackingToken,
+        environment: cfg.environment,
+      });
+    } catch (err: any) {
+      return res.status(err?.statusCode || 500).json({
+        success: false,
+        error: err?.message || 'Unable to initiate online payment.',
+      });
+    }
+  });
+
+  app.post('/api/payments/webhook/safepay', async (req: Request, res: Response) => {
+    const rawBody =
+      typeof (req as Request & { rawBody?: string }).rawBody === 'string'
+        ? (req as Request & { rawBody?: string }).rawBody!
+        : JSON.stringify(req.body ?? {});
+    const sigHeader = String(req.headers['x-sfpy-signature'] || '');
+    const tsHeader = String(req.headers['x-sfpy-timestamp'] || '');
+    const eventHeader = cleanStr(req.headers['x-sfpy-event-id'] || '', 128);
+    const eventTypeHeader = cleanStr(req.headers['x-sfpy-event-type'] || '', 64);
+
+    const check = verifySafepayHmac(rawBody, sigHeader, tsHeader);
+    if (!check.valid) {
+      return res.status(401).json({ success: false, error: check.reason });
+    }
+
+    let payload: Record<string, any>;
+    try {
+      payload = JSON.parse(rawBody);
+    } catch {
+      return res.status(400).json({ success: false, error: 'Malformed webhook JSON payload.' });
+    }
+
+    const eventType = firstNonEmptyGatewayString(
+      eventTypeHeader,
+      payload?.webhook_event_type,
+      payload?.event_type,
+      payload?.type
+    );
+    const subject = payload?.subject && typeof payload.subject === 'object' ? payload.subject : {};
+    const subjectPayment = subject?.payment && typeof subject.payment === 'object' ? subject.payment : {};
+    const eventData = payload?.data && typeof payload.data === 'object' ? payload.data : {};
+    const notification =
+      eventData?.notification && typeof eventData.notification === 'object' ? eventData.notification : {};
+
+    const trackerToken = cleanStr(
+      firstNonEmptyGatewayString(
+        subjectPayment.tracker,
+        subjectPayment.token,
+        subject.tracker,
+        subject.token,
+        eventData.tracker,
+        notification.tracker,
+        eventData.token,
+        payload?.tracker,
+        payload?.token
+      ),
+      128
+    );
+    const orderNumber = cleanStr(
+      firstNonEmptyGatewayString(
+        subjectPayment.metadata?.order_id,
+        subject.metadata?.order_id,
+        eventData.metadata?.order_id,
+        notification.metadata?.order_id,
+        eventData.order_id,
+        subjectPayment.order_id,
+        subject.order_id,
+        payload?.order_id
+      ),
+      40
+    ).toUpperCase();
+    const eventIdRaw =
+      firstNonEmptyGatewayString(eventHeader, payload?.identifier, payload?.event_id, payload?.id) ||
+      crypto.createHash('sha256').update(rawBody).digest('hex');
+    const eventId = VALID_DOC_ID.test(eventIdRaw)
+      ? eventIdRaw
+      : crypto.createHash('sha256').update(eventIdRaw).digest('hex');
+
+    try {
+      const existingEvent = await fsGet('payment_events', eventId);
+      if (existingEvent) {
+        return res.json({
+          success: true,
+          received: true,
+          idempotentReplay: true,
+          paymentStatus: String(existingEvent.status || 'Processed'),
+        });
+      }
+
+      const page = await fsList('orders', 250);
+      const order = page.documents.find(
+        (o) =>
+          (trackerToken && String(o.gatewayTrackerToken || '') === trackerToken) ||
+          (orderNumber && String(o.orderNumber || '').toUpperCase() === orderNumber)
+      );
+      if (!order) {
+        return res.status(404).json({ success: false, error: 'Referenced order not found.' });
+      }
+
+      const lookupTracker = trackerToken || String(order.gatewayTrackerToken || '');
+      const reporterData = await fetchGatewayTracker(lookupTracker);
+      const evaluation = evaluateGatewayPayload(reporterData, order, eventType);
+      const updated = await applyGatewayOutcomePreview(order, evaluation, eventId, lookupTracker, eventType);
+
+      return res.json({
+        success: true,
+        received: true,
+        orderNumber: String(updated.orderNumber || order.orderNumber || ''),
+        paymentStatus: String(updated.paymentStatus || 'Pending'),
+        orderStatus: String(updated.orderStatus || 'Pending'),
+      });
+    } catch (err: any) {
+      return res.status(500).json({ success: false, error: err?.message || 'Webhook processing error.' });
+    }
+  });
+
+  app.get('/api/payments/status', async (req: Request, res: Response) => {
+    const orderNumber = cleanStr(req.query.orderNumber ?? req.query.ref, 32).toUpperCase();
+    const token = cleanStr(req.query.trackingToken ?? req.query.token, 128);
+    if (!orderNumber || !token) {
+      return res.status(422).json({ success: false, error: 'orderNumber and trackingToken are required.' });
+    }
+
+    try {
+      const page = await fsList('orders', 250);
+      let order = page.documents.find((o) => String(o.orderNumber || '').toUpperCase() === orderNumber);
+      if (!order || !order.trackingTokenHash) {
+        return res.status(404).json({ success: false, error: 'Order not found.' });
+      }
+      const tokenHash = crypto.createHash('sha256').update(token).digest('hex');
+      if (tokenHash !== String(order.trackingTokenHash)) {
+        return res.status(404).json({ success: false, error: 'Order not found.' });
+      }
+
+      if (
+        order.paymentMethod === 'Safepay' &&
+        (order.paymentStatus || 'Pending') === 'Pending' &&
+        order.gatewayTrackerToken &&
+        isGatewayConfigured()
+      ) {
+        try {
+          const reporterData = await fetchGatewayTracker(String(order.gatewayTrackerToken));
+          const evaluation = evaluateGatewayPayload(reporterData, order);
+          if (evaluation.status !== 'Pending') {
+            order = await applyGatewayOutcomePreview(
+              order,
+              evaluation,
+              null,
+              String(order.gatewayTrackerToken)
+            );
+          }
+        } catch {
+          // Return stored pending order safely if reporter call temporarily fails
+        }
+      }
+
+      const { trackingTokenHash: _h, normalizedPhone: _p, ...cleanOrder } = order;
+      return res.json({ success: true, order: cleanOrder });
+    } catch (err: any) {
+      return res.status(500).json({ success: false, error: err?.message || 'Unable to verify payment status.' });
     }
   });
 

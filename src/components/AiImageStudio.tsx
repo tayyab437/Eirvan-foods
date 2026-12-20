@@ -1,7 +1,9 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useRef } from 'react';
 import { useStore } from '../context/StoreContext';
 import { apiRequest } from '../services/apiClient';
 import { LOCAL_FALLBACK_IMAGES, handleImageError } from '../utils/imageFallback';
+import { ResponsiveImage } from './ResponsiveImage';
+import { useDialogFocus } from '../hooks/useDialogFocus';
 import {
   X,
   Sparkles,
@@ -24,17 +26,9 @@ export const AiImageStudio: React.FC = () => {
   const [loading, setLoading] = useState(false);
   const [generatedImage, setGeneratedImage] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const dialogRef = useRef<HTMLDivElement>(null);
 
-  useEffect(() => {
-    if (!isAiStudioOpen) return;
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        setIsAiStudioOpen(false);
-      }
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [isAiStudioOpen, setIsAiStudioOpen]);
+  useDialogFocus(isAiStudioOpen, dialogRef, () => setIsAiStudioOpen(false));
 
   if (!isAiStudioOpen) return null;
 
@@ -92,6 +86,7 @@ export const AiImageStudio: React.FC = () => {
 
   return (
     <div
+      ref={dialogRef}
       role="dialog"
       aria-modal="true"
       aria-labelledby="ai-studio-title"
@@ -105,7 +100,7 @@ export const AiImageStudio: React.FC = () => {
         <div className="px-6 py-4 bg-[#0F354D] text-[#FAF7F1] flex items-center justify-between border-b border-[#0A2536]">
           <div className="flex items-center space-x-3">
             <div className="w-8 h-8 rounded-lg bg-white/10 border border-white/20 flex items-center justify-center">
-              <Sparkles className="w-4 h-4 text-[#B5843A]" />
+              <Sparkles className="w-4 h-4 text-[#D9AA62]" aria-hidden="true" />
             </div>
             <div>
               <h2
@@ -114,18 +109,19 @@ export const AiImageStudio: React.FC = () => {
               >
                 Eirvan Studio Visualizer
               </h2>
-              <p className="text-xs text-[#FAF7F1]/80">
+              <p className="text-xs text-[#FAF7F1]/85">
                 Botanical rendering &amp; hamper styling in 1K, 2K, or 4K resolution
               </p>
             </div>
           </div>
           <button
             type="button"
+            data-autofocus="true"
             onClick={() => setIsAiStudioOpen(false)}
             className="p-1.5 hover:bg-white/10 text-white/80 hover:text-white transition-colors cursor-pointer rounded-lg"
             aria-label="Close Studio Visualizer"
           >
-            <X className="w-5 h-5" />
+            <X className="w-5 h-5" aria-hidden="true" />
           </button>
         </div>
 
@@ -146,7 +142,7 @@ export const AiImageStudio: React.FC = () => {
                 value={prompt}
                 onChange={(e) => setPrompt(e.target.value)}
                 placeholder="Describe your desired botanical arrangement, wooden keepsake hamper, lighting..."
-                className="w-full text-xs p-3.5 border border-[#E3DBCD] rounded-xl bg-[#FAF7F1] text-[#15222E] focus:outline-hidden focus:border-[#0F354D] leading-relaxed"
+                className="w-full text-xs p-3.5 border border-[#E3DBCD] rounded-xl bg-[#FAF7F1] text-[#15222E] focus:border-[#0F354D] leading-relaxed"
               />
             </div>
 
@@ -173,7 +169,7 @@ export const AiImageStudio: React.FC = () => {
             <div className="p-4 bg-[#FAF7F1] border border-[#E3DBCD] rounded-xl">
               <div className="flex items-center justify-between mb-2.5">
                 <span className="text-xs font-serif text-[#0F354D] flex items-center space-x-1.5 font-bold">
-                  <Layers className="w-3.5 h-3.5 text-[#B5843A]" />
+                  <Layers className="w-3.5 h-3.5 text-[#8A6123]" aria-hidden="true" />
                   <span>Output Resolution:</span>
                 </span>
                 <span className="text-[10px] text-[#526372]">Gemini 2.5 Flash Image</span>
@@ -266,12 +262,12 @@ export const AiImageStudio: React.FC = () => {
               >
                 {loading ? (
                   <>
-                    <RefreshCw className="w-4 h-4 animate-spin text-[#478A33]" />
+                    <RefreshCw className="w-4 h-4 animate-spin text-[#78C860]" aria-hidden="true" />
                     <span>Synthesizing {imageSize} Dry Fruit Asset...</span>
                   </>
                 ) : (
                   <>
-                    <Wand2 className="w-4 h-4 text-[#B5843A]" />
+                    <Wand2 className="w-4 h-4 text-[#D9AA62]" aria-hidden="true" />
                     <span>Generate {imageSize} Visual</span>
                   </>
                 )}
@@ -298,7 +294,7 @@ export const AiImageStudio: React.FC = () => {
           <div className="flex flex-col items-center justify-center bg-[#FAF7F1] border border-[#E3DBCD] rounded-2xl p-5 relative overflow-hidden min-h-[340px]">
             {loading ? (
               <div className="text-center p-6 space-y-3">
-                <div className="w-12 h-12 border-2 border-[#0F354D] border-t-[#478A33] rounded-full animate-spin mx-auto" />
+                <div className="w-12 h-12 border-2 border-[#0F354D] border-t-[#366C26] rounded-full animate-spin mx-auto" />
                 <h3 className="font-serif text-lg text-[#0F354D] font-bold">
                   Rendering {imageSize} Botanical Composition
                 </h3>
@@ -326,7 +322,7 @@ export const AiImageStudio: React.FC = () => {
                     onClick={handleDownload}
                     className="flex-1 py-2.5 bg-[#0F354D] hover:bg-[#0A2536] text-white rounded-xl text-xs font-bold uppercase tracking-wider flex items-center justify-center space-x-1.5 transition-colors cursor-pointer"
                   >
-                    <Download className="w-4 h-4 text-[#478A33]" />
+                    <Download className="w-4 h-4 text-[#78C860]" aria-hidden="true" />
                     <span>Download {imageSize} File</span>
                   </button>
                   <button
@@ -336,14 +332,14 @@ export const AiImageStudio: React.FC = () => {
                     aria-label="Regenerate visual"
                     title="Regenerate"
                   >
-                    <RefreshCw className="w-4 h-4" />
+                    <RefreshCw className="w-4 h-4" aria-hidden="true" />
                   </button>
                 </div>
               </div>
             ) : (
               <div className="w-full text-center space-y-4">
                 <div className="p-4 bg-white rounded-xl border border-[#E3DBCD] space-y-2">
-                  <Sparkles className="w-8 h-8 mx-auto text-[#B5843A]" />
+                  <Sparkles className="w-8 h-8 mx-auto text-[#8A6123]" aria-hidden="true" />
                   <p className="text-xs font-bold uppercase tracking-wider text-[#0F354D]">
                     Eirvan Studio Presets
                   </p>
@@ -359,16 +355,21 @@ export const AiImageStudio: React.FC = () => {
                     className="p-2 bg-white rounded-xl border border-[#E3DBCD] hover:border-[#0F354D] cursor-pointer transition-colors group text-left"
                   >
                     <div className="aspect-4/3 rounded-lg overflow-hidden mb-1.5 bg-[#F1ECE2]">
-                      <img
+                      <ResponsiveImage
                         src={LOCAL_FALLBACK_IMAGES['gift-boxes']}
+                        fallbackSrc={LOCAL_FALLBACK_IMAGES['gift-boxes']}
                         alt="Artisan Olive Gift Chest"
+                        width={480}
+                        height={358}
+                        sizes="(max-width: 768px) 45vw, 200px"
+                        pictureClassName="w-full h-full block"
                         className="w-full h-full object-cover group-hover:scale-105 transition-transform"
                       />
                     </div>
                     <span className="text-[11px] font-bold text-[#0F354D] block truncate">
                       Olive Keepsake Chest
                     </span>
-                    <span className="text-[10px] text-[#478A33]">Studio Capture</span>
+                    <span className="text-[10px] text-[#366C26] font-medium">Studio Capture</span>
                   </button>
 
                   <button
@@ -377,16 +378,21 @@ export const AiImageStudio: React.FC = () => {
                     className="p-2 bg-white rounded-xl border border-[#E3DBCD] hover:border-[#0F354D] cursor-pointer transition-colors group text-left"
                   >
                     <div className="aspect-4/3 rounded-lg overflow-hidden mb-1.5 bg-[#F1ECE2]">
-                      <img
+                      <ResponsiveImage
                         src={LOCAL_FALLBACK_IMAGES.mixed}
+                        fallbackSrc={LOCAL_FALLBACK_IMAGES.mixed}
                         alt="Mediterranean Pantry Table"
+                        width={480}
+                        height={358}
+                        sizes="(max-width: 768px) 45vw, 200px"
+                        pictureClassName="w-full h-full block"
                         className="w-full h-full object-cover group-hover:scale-105 transition-transform"
                       />
                     </div>
                     <span className="text-[11px] font-bold text-[#0F354D] block truncate">
                       Mediterranean Table
                     </span>
-                    <span className="text-[10px] text-[#478A33]">Studio Capture</span>
+                    <span className="text-[10px] text-[#366C26] font-medium">Studio Capture</span>
                   </button>
                 </div>
               </div>

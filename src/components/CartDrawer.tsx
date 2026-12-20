@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useRef } from 'react';
 import { useStore } from '../context/StoreContext';
 import {
   X,
@@ -11,7 +11,9 @@ import {
   Truck,
 } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
-import { LOCAL_FALLBACK_IMAGES, handleImageError } from '../utils/imageFallback';
+import { LOCAL_FALLBACK_IMAGES } from '../utils/imageFallback';
+import { ResponsiveImage } from './ResponsiveImage';
+import { useDialogFocus } from '../hooks/useDialogFocus';
 
 export const CartDrawer: React.FC = () => {
   const navigate = useNavigate();
@@ -38,17 +40,9 @@ export const CartDrawer: React.FC = () => {
     success: boolean;
     message: string;
   } | null>(null);
+  const drawerRef = useRef<HTMLDivElement>(null);
 
-  useEffect(() => {
-    if (!isCartOpen) return;
-    const handleKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        setIsCartOpen(false);
-      }
-    };
-    window.addEventListener('keydown', handleKey);
-    return () => window.removeEventListener('keydown', handleKey);
-  }, [isCartOpen, setIsCartOpen]);
+  useDialogFocus(isCartOpen, drawerRef, () => setIsCartOpen(false));
 
   if (!isCartOpen) return null;
 
@@ -79,6 +73,7 @@ export const CartDrawer: React.FC = () => {
 
   return (
     <div
+      ref={drawerRef}
       className="fixed inset-0 z-50 overflow-hidden bg-[#0A2536]/60 backdrop-blur-xs flex justify-end"
       role="dialog"
       aria-modal="true"
@@ -89,18 +84,19 @@ export const CartDrawer: React.FC = () => {
         {/* Drawer Header */}
         <div className="px-6 py-4.5 bg-[#FAF7F1] border-b border-[#E3DBCD] flex items-center justify-between">
           <div className="flex items-center space-x-2.5">
-            <ShoppingBag className="w-5 h-5 text-[#0F354D]" />
-            <h3 id="cart-drawer-title" className="font-serif text-xl font-semibold text-[#0F354D]">
+            <ShoppingBag className="w-5 h-5 text-[#0F354D]" aria-hidden="true" />
+            <h2 id="cart-drawer-title" className="font-serif text-xl font-semibold text-[#0F354D]">
               Your Pantry Bag ({cart.reduce((a, b) => a + b.quantity, 0)})
-            </h3>
+            </h2>
           </div>
           <button
             type="button"
+            data-autofocus="true"
             onClick={() => setIsCartOpen(false)}
             className="p-2 rounded-xl hover:bg-[#F1ECE2] text-[#526372] hover:text-[#15222E] transition-colors cursor-pointer"
             aria-label="Close shopping bag"
           >
-            <X className="w-5 h-5" />
+            <X className="w-5 h-5" aria-hidden="true" />
           </button>
         </div>
 
@@ -112,20 +108,20 @@ export const CartDrawer: React.FC = () => {
                 <span className="text-[11px] text-[#EEF3F6]">
                   Add Rs. {freeShippingRemaining.toLocaleString()} for complimentary delivery
                 </span>
-                <span className="font-bold text-[#B5843A] tabular-nums">
+                <span className="font-bold text-[#D9AA62] tabular-nums">
                   {progressPct}%
                 </span>
               </div>
               <div className="w-full bg-white/15 h-1.5 rounded-full overflow-hidden">
                 <div
-                  className="bg-[#478A33] h-full transition-all duration-300 rounded-full"
+                  className="bg-[#78C860] h-full transition-all duration-300 rounded-full"
                   style={{ width: `${progressPct}%` }}
                 />
               </div>
             </div>
           ) : (
             <div className="flex items-center space-x-2 font-semibold text-[#EEF3F6]">
-              <Truck className="w-4 h-4 text-[#5AA343]" />
+              <Truck className="w-4 h-4 text-[#78C860]" aria-hidden="true" />
               <span>Complimentary nationwide delivery unlocked across Pakistan.</span>
             </div>
           )}
@@ -136,11 +132,11 @@ export const CartDrawer: React.FC = () => {
           {cart.length === 0 ? (
             <div className="text-center py-16 space-y-4">
               <div className="w-16 h-16 rounded-2xl bg-[#FAF7F1] border border-[#E3DBCD] flex items-center justify-center mx-auto text-[#0F354D]/60">
-                <ShoppingBag className="w-7 h-7" />
+                <ShoppingBag className="w-7 h-7" aria-hidden="true" />
               </div>
-              <h4 className="font-serif text-xl font-semibold text-[#0F354D]">
+              <h3 className="font-serif text-xl font-semibold text-[#0F354D]">
                 Your pantry bag is empty
-              </h4>
+              </h3>
               <p className="text-xs text-[#526372] max-w-xs mx-auto leading-relaxed">
                 Explore hand-cracked Kashmiri Mamra almonds, Gilgit snow-white walnuts, and custom Shahi gift hampers.
               </p>
@@ -158,18 +154,22 @@ export const CartDrawer: React.FC = () => {
           ) : (
             cart.map((item) => (
               <div key={item.variantId} className="py-4 flex space-x-3.5">
-                <img
+                <ResponsiveImage
                   src={item.imageUrl || LOCAL_FALLBACK_IMAGES.mixed}
+                  fallbackSrc={LOCAL_FALLBACK_IMAGES.mixed}
                   alt={item.productName}
-                  onError={(e) => handleImageError(e, LOCAL_FALLBACK_IMAGES.mixed)}
-                  className="w-18 h-18 rounded-xl object-cover border border-[#E3DBCD] bg-[#FAF7F1] shrink-0"
+                  width={72}
+                  height={72}
+                  sizes="72px"
+                  pictureClassName="w-18 h-18 rounded-xl overflow-hidden border border-[#E3DBCD] bg-[#FAF7F1] shrink-0 block"
+                  className="w-full h-full object-cover"
                 />
                 <div className="flex-1 min-w-0 flex flex-col justify-between">
                   <div>
                     <div className="flex justify-between items-start gap-2">
-                      <h4 className="text-xs font-bold text-[#0F354D] truncate">
+                      <h3 className="text-xs font-bold text-[#0F354D] truncate">
                         {item.productName}
-                      </h4>
+                      </h3>
                       <button
                         type="button"
                         onClick={() => removeFromCart(item.variantId)}
@@ -185,7 +185,7 @@ export const CartDrawer: React.FC = () => {
                     </div>
 
                     {item.boxStyle && (
-                      <div className="text-[10px] text-[#B5843A] font-medium line-clamp-1">
+                      <div className="text-[10px] text-[#8A6123] font-medium line-clamp-1">
                         Presentation: {item.boxStyle}
                       </div>
                     )}
@@ -231,7 +231,7 @@ export const CartDrawer: React.FC = () => {
               {appliedCoupon ? (
                 <div className="flex items-center justify-between p-2.5 bg-white border border-[#E3DBCD] rounded-xl text-xs text-[#0F354D]">
                   <div className="flex items-center space-x-1.5">
-                    <Tag className="w-3.5 h-3.5 text-[#478A33]" />
+                    <Tag className="w-3.5 h-3.5 text-[#366C26]" aria-hidden="true" />
                     <span>
                       Voucher <strong>{appliedCoupon.code}</strong> applied (-Rs. {couponDiscount.toLocaleString()})
                     </span>
@@ -247,14 +247,14 @@ export const CartDrawer: React.FC = () => {
               ) : (
                 <form onSubmit={handleApplyCoupon} className="flex space-x-2">
                   <div className="relative flex-1">
-                    <Tag className="w-3.5 h-3.5 text-[#526372] absolute left-3 top-2.5" />
+                    <Tag className="w-3.5 h-3.5 text-[#526372] absolute left-3 top-2.5" aria-hidden="true" />
                     <input
                       type="text"
                       value={couponInput}
                       onChange={(e) => setCouponInput(e.target.value)}
                       placeholder="Promo Code (e.g. WELCOME10)"
                       aria-label="Promo code"
-                      className="w-full pl-8 pr-3 py-2 text-xs bg-white rounded-xl border border-[#E3DBCD] text-[#15222E] focus:outline-hidden focus:border-[#0F354D]"
+                      className="w-full pl-8 pr-3 py-2 text-xs bg-white rounded-xl border border-[#E3DBCD] text-[#15222E] focus:border-[#0F354D]"
                     />
                   </div>
                   <button
@@ -270,7 +270,7 @@ export const CartDrawer: React.FC = () => {
               {couponFeedback && !appliedCoupon && (
                 <p
                   className={`text-[11px] mt-1.5 ${
-                    couponFeedback.success ? 'text-[#478A33]' : 'text-rose-700'
+                    couponFeedback.success ? 'text-[#366C26]' : 'text-rose-700'
                   }`}
                 >
                   {couponFeedback.message}
@@ -290,7 +290,7 @@ export const CartDrawer: React.FC = () => {
                 <span>Nationwide Shipping</span>
                 <span>
                   {shippingFee === 0 ? (
-                    <span className="text-[#478A33] font-semibold">Complimentary</span>
+                    <span className="text-[#366C26] font-semibold">Complimentary</span>
                   ) : (
                     <span className="tabular-nums">Rs. {shippingFee.toLocaleString()}</span>
                   )}
@@ -298,7 +298,7 @@ export const CartDrawer: React.FC = () => {
               </div>
 
               {couponDiscount > 0 && (
-                <div className="flex justify-between text-[#478A33] font-semibold">
+                <div className="flex justify-between text-[#366C26] font-semibold">
                   <span>Promo Discount</span>
                   <span className="tabular-nums">- Rs. {couponDiscount.toLocaleString()}</span>
                 </div>

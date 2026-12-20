@@ -1,9 +1,10 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { Upload, ImagePlus, Eye, X } from 'lucide-react';
 import { Product, ProductVariant, CategoryItem } from '../../types';
 import { LOCAL_FALLBACK_IMAGES, handleImageError } from '../../utils/imageFallback';
 import { generateSlug, isSafeCatalogImageUrl } from './adminTypes';
 import { useCatalogMediaUpload } from './useCatalogMediaUpload';
+import { useDialogFocus } from '../../hooks/useDialogFocus';
 
 interface AdminProductModalProps {
   product: Product | null;
@@ -26,6 +27,7 @@ export const AdminProductModal: React.FC<AdminProductModalProps> = ({
   const [galleryUrlInput, setGalleryUrlInput] = useState('');
   const [healthBenefitsText, setHealthBenefitsText] = useState('');
   const [saving, setSaving] = useState(false);
+  const modalRef = useRef<HTMLDivElement>(null);
 
   const {
     uploadingMediaTarget,
@@ -49,17 +51,7 @@ export const AdminProductModal: React.FC<AdminProductModalProps> = ({
     onClose();
   };
 
-  useEffect(() => {
-    if (!draft) return;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && !saving) {
-        handleClose();
-      }
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [draft, saving]);
+  useDialogFocus(Boolean(draft), modalRef, handleClose, saving);
 
   if (!draft) return null;
 
@@ -103,6 +95,7 @@ export const AdminProductModal: React.FC<AdminProductModalProps> = ({
 
   return (
     <div
+      ref={modalRef}
       role="dialog"
       aria-modal="true"
       aria-labelledby="product-modal-title"
@@ -116,7 +109,7 @@ export const AdminProductModal: React.FC<AdminProductModalProps> = ({
       <div className="relative w-full max-w-3xl bg-white rounded-2xl shadow-2xl border border-[#E3DBCD] overflow-hidden my-8 max-h-[90vh] flex flex-col">
         <div className="p-6 border-b border-[#E3DBCD] flex items-center justify-between bg-[#FAF7F1]">
           <div>
-            <span className="text-[11px] uppercase tracking-wider text-[#B5843A] font-bold">
+            <span className="text-[11px] uppercase tracking-wider text-[#8A6123] font-bold">
               {isNew ? 'Create New Harvest' : 'Edit Harvest Catalog'}
             </span>
             <h2 id="product-modal-title" className="font-serif text-2xl font-bold text-[#0F354D] mt-0.5">
@@ -125,6 +118,7 @@ export const AdminProductModal: React.FC<AdminProductModalProps> = ({
           </div>
           <button
             type="button"
+            data-autofocus="true"
             onClick={handleClose}
             aria-label="Close product modal"
             className="p-2 rounded-lg hover:bg-[#F1ECE2] text-[#526372] cursor-pointer"
@@ -157,7 +151,7 @@ export const AdminProductModal: React.FC<AdminProductModalProps> = ({
                     slug: shouldAuto ? newSlug : draft.slug,
                   });
                 }}
-                className="w-full p-2.5 rounded-xl border border-[#E3DBCD] bg-[#FAF7F1] focus:bg-white focus:outline-hidden"
+                className="w-full p-2.5 rounded-xl border border-[#E3DBCD] bg-[#FAF7F1] focus:bg-white"
               />
             </div>
 
@@ -171,7 +165,7 @@ export const AdminProductModal: React.FC<AdminProductModalProps> = ({
                 placeholder="e.g. کشمیری مامرا بادام"
                 value={draft.urduName || ''}
                 onChange={(e) => setDraft({ ...draft, urduName: e.target.value })}
-                className="w-full p-2.5 rounded-xl border border-[#E3DBCD] bg-[#FAF7F1] focus:bg-white focus:outline-hidden"
+                className="w-full p-2.5 rounded-xl border border-[#E3DBCD] bg-[#FAF7F1] focus:bg-white"
               />
             </div>
           </div>
@@ -206,7 +200,7 @@ export const AdminProductModal: React.FC<AdminProductModalProps> = ({
                     slug: e.target.value.toLowerCase().replace(/[^a-z0-9_-]+/g, '-'),
                   })
                 }
-                className="w-full p-2.5 rounded-xl border border-[#E3DBCD] bg-[#FAF7F1] focus:bg-white focus:outline-hidden font-mono text-[11px]"
+                className="w-full p-2.5 rounded-xl border border-[#E3DBCD] bg-[#FAF7F1] focus:bg-white font-mono text-[11px]"
               />
               <p className="text-[10px] text-[#526372] mt-1 truncate">
                 /product/{draft.slug || generateSlug(draft.name) || 'product-slug'}
@@ -229,7 +223,7 @@ export const AdminProductModal: React.FC<AdminProductModalProps> = ({
                     categoryLabel: found ? found.name : 'Premium Harvest',
                   });
                 }}
-                className="w-full p-2.5 rounded-xl border border-[#E3DBCD] bg-[#FAF7F1] focus:bg-white focus:outline-hidden font-medium"
+                className="w-full p-2.5 rounded-xl border border-[#E3DBCD] bg-[#FAF7F1] focus:bg-white font-medium"
               >
                 {categoriesList.map((cat) => (
                   <option key={cat.id} value={cat.id}>
@@ -250,7 +244,7 @@ export const AdminProductModal: React.FC<AdminProductModalProps> = ({
                 value={draft.origin}
                 onChange={(e) => setDraft({ ...draft, origin: e.target.value })}
                 placeholder="e.g. Gilgit-Baltistan, Pakistan"
-                className="w-full p-2.5 rounded-xl border border-[#E3DBCD] bg-[#FAF7F1] focus:bg-white focus:outline-hidden"
+                className="w-full p-2.5 rounded-xl border border-[#E3DBCD] bg-[#FAF7F1] focus:bg-white"
               />
             </div>
           </div>
@@ -267,7 +261,7 @@ export const AdminProductModal: React.FC<AdminProductModalProps> = ({
                 value={draft.packaging}
                 onChange={(e) => setDraft({ ...draft, packaging: e.target.value })}
                 placeholder="e.g. Airtight Glass Jar / Moisture-Lock Tin"
-                className="w-full p-2.5 rounded-xl border border-[#E3DBCD] bg-[#FAF7F1] focus:bg-white focus:outline-hidden"
+                className="w-full p-2.5 rounded-xl border border-[#E3DBCD] bg-[#FAF7F1] focus:bg-white"
               />
             </div>
 
@@ -281,7 +275,7 @@ export const AdminProductModal: React.FC<AdminProductModalProps> = ({
                 value={draft.shelfLife}
                 onChange={(e) => setDraft({ ...draft, shelfLife: e.target.value })}
                 placeholder="e.g. 12 Months"
-                className="w-full p-2.5 rounded-xl border border-[#E3DBCD] bg-[#FAF7F1] focus:bg-white focus:outline-hidden"
+                className="w-full p-2.5 rounded-xl border border-[#E3DBCD] bg-[#FAF7F1] focus:bg-white"
               />
             </div>
           </div>
@@ -305,10 +299,10 @@ export const AdminProductModal: React.FC<AdminProductModalProps> = ({
                   value={draft.imageUrl}
                   onChange={(e) => setDraft({ ...draft, imageUrl: e.target.value })}
                   placeholder="https://... or /uploads/products/..."
-                  className="flex-1 min-w-[200px] p-2.5 rounded-xl border border-[#E3DBCD] bg-[#FAF7F1] focus:bg-white focus:outline-hidden font-mono text-[11px]"
+                  className="flex-1 min-w-[200px] p-2.5 rounded-xl border border-[#E3DBCD] bg-[#FAF7F1] focus:bg-white font-mono text-[11px]"
                 />
                 <label className="px-3.5 py-2.5 rounded-xl bg-[#0F354D] hover:bg-[#0A2536] text-white font-bold text-[11px] flex items-center space-x-1.5 cursor-pointer shrink-0">
-                  <Upload className="w-3.5 h-3.5 text-[#B5843A]" />
+                  <Upload className="w-3.5 h-3.5 text-[#D9AA62]" />
                   <span>
                     {uploadingMediaTarget === 'product-main' ? 'Uploading...' : 'Upload to IONOS'}
                   </span>
@@ -336,6 +330,9 @@ export const AdminProductModal: React.FC<AdminProductModalProps> = ({
                     <img
                       src={draft.imageUrl}
                       alt="Primary product preview"
+                      width={40}
+                      height={40}
+                      decoding="async"
                       onError={(e) => handleImageError(e, LOCAL_FALLBACK_IMAGES.mixed)}
                       className="w-10 h-10 rounded-xl object-cover border border-[#E3DBCD]"
                     />
@@ -426,6 +423,9 @@ export const AdminProductModal: React.FC<AdminProductModalProps> = ({
                       <img
                         src={gUrl}
                         alt={`Gallery ${idx + 1}`}
+                        width={64}
+                        height={64}
+                        decoding="async"
                         onError={(e) => handleImageError(e, LOCAL_FALLBACK_IMAGES.mixed)}
                         className="w-full h-full object-cover"
                       />
@@ -453,7 +453,7 @@ export const AdminProductModal: React.FC<AdminProductModalProps> = ({
                     value={galleryUrlInput}
                     onChange={(e) => setGalleryUrlInput(e.target.value)}
                     placeholder="Or paste gallery image URL (/uploads/... or https://...)"
-                    className="flex-1 p-2 rounded-xl border border-[#E3DBCD] bg-white focus:outline-hidden font-mono text-[11px]"
+                    className="flex-1 p-2 rounded-xl border border-[#E3DBCD] bg-white font-mono text-[11px]"
                   />
                   <button
                     type="button"
@@ -487,7 +487,7 @@ export const AdminProductModal: React.FC<AdminProductModalProps> = ({
               value={draft.shortDescription}
               onChange={(e) => setDraft({ ...draft, shortDescription: e.target.value })}
               placeholder="One sentence summary for catalog cards"
-              className="w-full p-2.5 rounded-xl border border-[#E3DBCD] bg-[#FAF7F1] focus:bg-white focus:outline-hidden"
+              className="w-full p-2.5 rounded-xl border border-[#E3DBCD] bg-[#FAF7F1] focus:bg-white"
             />
           </div>
 
@@ -502,7 +502,7 @@ export const AdminProductModal: React.FC<AdminProductModalProps> = ({
               value={draft.description}
               onChange={(e) => setDraft({ ...draft, description: e.target.value })}
               placeholder="In-depth botanical, sourcing and preparation story"
-              className="w-full p-2.5 rounded-xl border border-[#E3DBCD] bg-[#FAF7F1] focus:bg-white focus:outline-hidden"
+              className="w-full p-2.5 rounded-xl border border-[#E3DBCD] bg-[#FAF7F1] focus:bg-white"
             />
           </div>
 
@@ -593,7 +593,7 @@ export const AdminProductModal: React.FC<AdminProductModalProps> = ({
                         setDraft({ ...draft, variants: updated });
                       }}
                       placeholder="None"
-                      className="w-full p-1.5 rounded-lg border border-[#E3DBCD] bg-white text-[#B5843A] font-semibold tabular-nums"
+                      className="w-full p-1.5 rounded-lg border border-[#E3DBCD] bg-white text-[#8A6123] font-semibold tabular-nums"
                     />
                   </div>
                   <div className="flex items-center gap-2">
@@ -751,7 +751,7 @@ export const AdminProductModal: React.FC<AdminProductModalProps> = ({
                 value={healthBenefitsText}
                 onChange={(e) => setHealthBenefitsText(e.target.value)}
                 placeholder="e.g. Rich in antioxidants&#10;Natural omega-3 fatty acids"
-                className="w-full p-2.5 rounded-xl border border-[#E3DBCD] bg-[#FAF7F1] focus:bg-white focus:outline-hidden"
+                className="w-full p-2.5 rounded-xl border border-[#E3DBCD] bg-[#FAF7F1] focus:bg-white"
               />
             </div>
           </div>

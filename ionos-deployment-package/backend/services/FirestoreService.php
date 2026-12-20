@@ -418,12 +418,16 @@ final class FirestoreService
         string $expectedUpdateTime,
         ?array $updateMaskFields = null
     ): array {
+        $currentDoc = trim($expectedUpdateTime) !== ''
+            ? ['updateTime' => $expectedUpdateTime]
+            : ['exists' => true];
+
         $write = [
             'update' => [
                 'name' => $this->docName($collection, $docId),
                 'fields' => $this->encodeFields($data),
             ],
-            'currentDocument' => ['updateTime' => $expectedUpdateTime],
+            'currentDocument' => $currentDoc,
         ];
 
         if ($updateMaskFields !== null) {

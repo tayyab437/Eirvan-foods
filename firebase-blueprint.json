@@ -192,12 +192,12 @@
         },
         "paymentMethod": {
           "type": "string",
-          "enum": ["COD", "BankTransfer", "Raast"],
+          "enum": ["COD", "BankTransfer", "Raast", "Safepay"],
           "description": "Chosen payment route"
         },
         "paymentStatus": {
           "type": "string",
-          "enum": ["Pending", "Paid", "Failed", "Refunded"],
+          "enum": ["Pending", "Paid", "Failed", "Cancelled", "Expired", "Refunded", "Disputed"],
           "description": "Settlement state"
         },
         "orderStatus": {
@@ -227,7 +227,40 @@
         "paymentReference": {
           "type": "string",
           "maxLength": 120,
-          "description": "Bank transfer / Raast reference provided by customer"
+          "description": "Bank transfer / Raast / gateway reference"
+        },
+        "gatewayProvider": {
+          "type": "string",
+          "maxLength": 40,
+          "description": "Payment gateway identifier (e.g. safepay)"
+        },
+        "gatewayEnvironment": {
+          "type": "string",
+          "enum": ["sandbox", "production"],
+          "description": "Gateway execution environment"
+        },
+        "gatewayTrackerToken": {
+          "type": "string",
+          "maxLength": 128,
+          "description": "Safepay session tracker token"
+        },
+        "gatewayTransactionRef": {
+          "type": "string",
+          "maxLength": 128,
+          "description": "Verified gateway transaction reference"
+        },
+        "paymentProcessed": {
+          "type": "boolean",
+          "description": "Idempotent flag ensuring single stock/coupon deduction after online payment verification"
+        },
+        "paidAt": {
+          "type": "string",
+          "maxLength": 64,
+          "description": "ISO timestamp when gateway payment was verified"
+        },
+        "fulfillmentReviewRequired": {
+          "type": "boolean",
+          "description": "True if inventory depleted while customer completed online gateway payment"
         },
         "trackingTokenHash": {
           "type": "string",
@@ -239,13 +272,17 @@
           "maxLength": 128,
           "description": "Client checkout idempotency key"
         },
+        "stockDeducted": {
+          "type": "boolean",
+          "description": "Whether inventory stock was actually deducted for this order (prevents phantom restoration on unpaid or shortage-flagged online orders)"
+        },
         "stockRestored": {
           "type": "boolean",
-          "description": "Whether inventory has been restored upon Cancelled/Returned transition"
+          "description": "Whether inventory has been restored upon Cancelled/Returned/Refunded transition"
         },
         "customStockUsage": {
           "type": "object",
-          "description": "Recorded tracked box units and ingredient grams deducted on creation"
+          "description": "Recorded tracked box units and ingredient grams deducted on creation or verified payment"
         }
       },
       "required": ["orderNumber", "customerName", "customerPhone", "city", "address", "items", "totalAmount", "paymentMethod", "orderStatus"]
@@ -387,6 +424,10 @@
         "codEnabled": {
           "type": "boolean",
           "description": "Cash on Delivery availability"
+        },
+        "onlinePaymentEnabled": {
+          "type": "boolean",
+          "description": "Safepay online card/wallet/Raast checkout toggle"
         },
         "bankDetails": {
           "type": "object",
@@ -552,6 +593,22 @@
         "createdAt": { "type": "string", "maxLength": 64 }
       },
       "required": ["idempotencyKey", "orderId", "orderNumber", "createdAt"]
+    },
+    "PaymentEvent": {
+      "title": "PaymentEvent",
+      "description": "Server-only gateway webhook replay protection and audit record",
+      "type": "object",
+      "properties": {
+        "eventId": { "type": "string", "maxLength": 128 },
+        "eventType": { "type": "string", "maxLength": 64 },
+        "provider": { "type": "string", "maxLength": 40 },
+        "orderId": { "type": "string", "maxLength": 128 },
+        "orderNumber": { "type": "string", "maxLength": 32 },
+        "trackerToken": { "type": "string", "maxLength": 128 },
+        "status": { "type": "string", "maxLength": 32 },
+        "processedAt": { "type": "string", "maxLength": 64 }
+      },
+      "required": ["eventId", "provider", "orderId", "status", "processedAt"]
     }
   },
   "firestore": {
@@ -632,6 +689,12 @@
         "$ref": "OrderIdempotency"
       },
       "description": "Server-side idempotency records for safe checkout retries"
+    },
+    "/payment_events/{eventId}": {
+      "schema": {
+        "$ref": "PaymentEvent"
+      },
+      "description": "Server-side gateway webhook idempotency records (backend-only access)"
     }
   }
 }

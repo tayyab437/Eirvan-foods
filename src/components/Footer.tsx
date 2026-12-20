@@ -33,12 +33,12 @@ export const Footer: React.FC = () => {
             {/* Brand Column */}
             <div className="lg:col-span-2 space-y-5">
               <div className="flex items-center space-x-3.5">
-                <div className="w-14 h-14 rounded-xl bg-white p-1.5 shadow-md flex items-center justify-center shrink-0 border border-white/20">
+                <div className="w-16 h-12 rounded-xl bg-white p-1.5 shadow-md flex items-center justify-center shrink-0 border border-white/20">
                   <img
                     src="/assets/aistudio/Eirvan_Foods_Natural_Goodness_Logo_8d5cce5b.png"
                     alt="Eirvan Foods - Natural Goodness • Better Tomorrow"
-                    width="56"
-                    height="56"
+                    width="72"
+                    height="48"
                     decoding="async"
                     loading="lazy"
                     className="w-full h-full object-contain"
@@ -46,18 +46,15 @@ export const Footer: React.FC = () => {
                 </div>
                 <div>
                   <div className="flex items-baseline space-x-1.5">
-                    <span
-                      className="text-2xl font-bold tracking-wide text-white"
-                      style={{ fontFamily: 'Cinzel, Georgia, serif' }}
-                    >
+                    <span className="font-brand-title text-2xl font-bold tracking-wide text-white">
                       EIRVAN
                     </span>
                     <span className="text-sm font-sans font-extrabold text-[#EEF3F6] tracking-wider uppercase">
                       FOODS
                     </span>
-                    <span className="text-xs text-[#5AA343] font-mono">®</span>
+                    <span className="text-xs text-[#78C860] font-mono">®</span>
                   </div>
-                  <span className="block text-[10px] font-sans font-semibold text-[#5AA343] tracking-[0.2em] uppercase">
+                  <span className="block text-[10px] font-sans font-semibold text-[#78C860] tracking-[0.2em] uppercase">
                     Natural Goodness • Better Tomorrow
                   </span>
                 </div>
@@ -69,11 +66,11 @@ export const Footer: React.FC = () => {
 
               <div className="space-y-2.5 pt-1 text-xs text-[#EEF3F6]/90">
                 <div className="flex items-start space-x-2.5">
-                  <MapPin className="w-4 h-4 text-[#5AA343] shrink-0 mt-0.5" />
+                  <MapPin className="w-4 h-4 text-[#78C860] shrink-0 mt-0.5" aria-hidden="true" />
                   <span>{contact.address}</span>
                 </div>
                 <div className="flex items-center space-x-2.5">
-                  <Phone className="w-4 h-4 text-[#5AA343] shrink-0" />
+                  <Phone className="w-4 h-4 text-[#78C860] shrink-0" aria-hidden="true" />
                   <span>
                     Helpline:{' '}
                     <a
@@ -87,14 +84,14 @@ export const Footer: React.FC = () => {
                       href={contact.whatsappHref}
                       target="_blank"
                       rel="noreferrer"
-                      className="hover:text-[#5AA343] hover:underline transition-colors font-medium tabular-nums"
+                      className="hover:text-[#78C860] hover:underline transition-colors font-medium tabular-nums"
                     >
                       {contact.whatsapp}
                     </a>
                   </span>
                 </div>
                 <div className="flex items-center space-x-2.5">
-                  <Mail className="w-4 h-4 text-[#5AA343] shrink-0" />
+                  <Mail className="w-4 h-4 text-[#78C860] shrink-0" aria-hidden="true" />
                   <a
                     href={contact.emailHref}
                     className="hover:text-white hover:underline transition-colors"
@@ -107,7 +104,7 @@ export const Footer: React.FC = () => {
 
             {/* Pantry Collections */}
             <div>
-              <h2 className="font-serif text-lg font-semibold tracking-wide text-[#B5843A] mb-4">
+              <h2 className="font-serif text-lg font-semibold tracking-wide text-[#D9AA62] mb-4">
                 Pantry Collections
               </h2>
               <ul className="space-y-2.5 text-xs text-[#EEF3F6] tracking-wide">
@@ -151,9 +148,9 @@ export const Footer: React.FC = () => {
                   <button
                     type="button"
                     onClick={() => navigateTo('/select-ingredients')}
-                    className="hover:text-white transition-colors cursor-pointer text-[#5AA343] font-semibold text-left flex items-center space-x-1"
+                    className="hover:text-white transition-colors cursor-pointer text-[#78C860] font-semibold text-left flex items-center space-x-1"
                   >
-                    <Sparkles className="w-3.5 h-3.5 text-[#B5843A]" />
+                    <Sparkles className="w-3.5 h-3.5 text-[#D9AA62]" aria-hidden="true" />
                     <span>Custom Shahi Mix</span>
                   </button>
                 </li>
@@ -171,7 +168,7 @@ export const Footer: React.FC = () => {
 
             {/* Care & Guidance */}
             <div>
-              <h2 className="font-serif text-lg font-semibold tracking-wide text-[#B5843A] mb-4">
+              <h2 className="font-serif text-lg font-semibold tracking-wide text-[#D9AA62] mb-4">
                 Care &amp; Guidance
               </h2>
               <ul className="space-y-2.5 text-xs text-[#EEF3F6] tracking-wide">
@@ -224,7 +221,7 @@ export const Footer: React.FC = () => {
                   <button
                     type="button"
                     onClick={() => navigateTo('/admin')}
-                    className="text-xs text-[#EEF3F6]/65 hover:text-white transition-colors cursor-pointer text-left pt-1"
+                    className="text-xs text-[#EEF3F6]/80 hover:text-white transition-colors cursor-pointer text-left pt-1"
                   >
                     Staff Portal
                   </button>
@@ -234,7 +231,7 @@ export const Footer: React.FC = () => {
 
             {/* Direct Harvest Concierge & Channels */}
             <div>
-              <h2 className="font-serif text-lg font-semibold tracking-wide text-[#B5843A] mb-4">
+              <h2 className="font-serif text-lg font-semibold tracking-wide text-[#D9AA62] mb-4">
                 Harvest Dispatch Desk
               </h2>
               <div className="bg-[#0A2536] p-4 rounded-xl border border-white/15 space-y-3">
@@ -245,34 +242,34 @@ export const Footer: React.FC = () => {
                   href={contact.buildWhatsAppHref('Salam! Please notify me on seasonal harvest dispatches at Eirvan Foods.')}
                   target="_blank"
                   rel="noreferrer"
-                  className="w-full py-2.5 px-3 bg-[#478A33] hover:bg-[#366C26] text-white text-xs font-bold uppercase tracking-wider rounded-xl flex items-center justify-center space-x-2 transition-colors"
+                  className="w-full py-2.5 px-3 bg-[#366C26] hover:bg-[#2B571E] text-white text-xs font-bold uppercase tracking-wider rounded-xl flex items-center justify-center space-x-2 transition-colors"
                 >
-                  <MessageCircle className="w-3.5 h-3.5" />
+                  <MessageCircle className="w-3.5 h-3.5" aria-hidden="true" />
                   <span>Join Concierge Alerts</span>
-                  <ArrowRight className="w-3.5 h-3.5" />
+                  <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
                 </a>
               </div>
 
               <div className="mt-5 pt-4 border-t border-white/10 text-[11px] text-[#EEF3F6]/80 space-y-1">
-                <p className="font-semibold text-[#B5843A] tracking-wider uppercase text-[10px]">
+                <p className="font-semibold text-[#D9AA62] tracking-wider uppercase text-[10px]">
                   Payment Channels Accepted
                 </p>
                 <p className="text-xs">Cash on Delivery (COD) · Direct Bank Transfer</p>
-                <p className="text-[10px] text-[#EEF3F6]/75">
+                <p className="text-[10px] text-[#EEF3F6]/80">
                   {settings.bankDetails.bankName} · Title: {settings.bankDetails.accountTitle}
                 </p>
               </div>
             </div>
           </div>
 
-          <div className="mt-12 pt-7 border-t border-white/10 flex flex-col sm:flex-row items-center justify-between text-xs text-[#EEF3F6]/65 space-y-3 sm:space-y-0">
+          <div className="mt-12 pt-7 border-t border-white/10 flex flex-col sm:flex-row items-center justify-between text-xs text-[#EEF3F6]/80 space-y-3 sm:space-y-0">
             <p className="font-light">
               © {new Date().getFullYear()} Eirvan Foods. All rights reserved.
             </p>
             <div className="flex items-center space-x-4 text-[11px]">
               <span>Currency: PKR (Pakistani Rupees)</span>
               <span>·</span>
-              <span className="text-[#5AA343] font-medium">Artisanal Sourcing Across Pakistan</span>
+              <span className="text-[#78C860] font-medium">Artisanal Sourcing Across Pakistan</span>
             </div>
           </div>
         </div>

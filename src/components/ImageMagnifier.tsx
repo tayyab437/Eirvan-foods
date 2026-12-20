@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { ZoomIn } from 'lucide-react';
-import { LOCAL_FALLBACK_IMAGES, handleImageError } from '../utils/imageFallback';
+import { LOCAL_FALLBACK_IMAGES } from '../utils/imageFallback';
+import { ResponsiveImage } from './ResponsiveImage';
 
 interface ImageMagnifierProps {
   src: string;
@@ -34,10 +35,15 @@ export const ImageMagnifier: React.FC<ImageMagnifierProps> = ({
       onMouseMove={handleMouseMove}
       className={`relative overflow-hidden cursor-crosshair select-none ${className}`}
     >
-      <img
+      <ResponsiveImage
         src={src || fallbackSrc}
+        fallbackSrc={fallbackSrc}
         alt={alt}
-        onError={(e) => handleImageError(e, fallbackSrc)}
+        width={1200}
+        height={896}
+        loading="eager"
+        fetchPriority="high"
+        sizes="(max-width: 1024px) 100vw, 58vw"
         className="w-full h-full object-cover transition-transform duration-100 ease-out"
         style={
           isHovered
@@ -54,7 +60,7 @@ export const ImageMagnifier: React.FC<ImageMagnifierProps> = ({
           isHovered ? 'opacity-100' : 'opacity-80'
         }`}
       >
-        <ZoomIn className="w-3 h-3 text-[#B5843A]" />
+        <ZoomIn className="w-3 h-3 text-[#D9AA62]" aria-hidden="true" />
         <span>{isHovered ? `${zoomLevel}x Zoom` : 'Hover to Zoom'}</span>
       </div>
     </div>

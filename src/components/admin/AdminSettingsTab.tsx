@@ -212,9 +212,14 @@ export const AdminSettingsTab: React.FC<AdminSettingsTabProps> = ({
         </div>
 
         <div className="border-t border-[#E3DBCD] pt-4 space-y-3">
-          <p className="text-xs font-bold text-[#0F354D]">
-            Public Checkout Bank Deposit Instructions (Shown to Customers)
-          </p>
+          <div>
+            <p className="text-xs font-bold text-[#0F354D]">
+              Public Checkout Bank Deposit Instructions (Shown to Customers)
+            </p>
+            <p className="text-[11px] text-[#526372] mt-0.5">
+              Changes here save to <code className="font-mono">public_settings/main</code> and sync automatically to Checkout and Payment Policy dialogs.
+            </p>
+          </div>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
               <label htmlFor="bank-name" className="text-[11px] font-bold text-[#15222E] block mb-1">
@@ -316,6 +321,20 @@ export const AdminSettingsTab: React.FC<AdminSettingsTabProps> = ({
           <label className="flex items-center space-x-2 cursor-pointer">
             <input
               type="checkbox"
+              checked={Boolean(settingsForm.onlinePaymentEnabled)}
+              onChange={(e) =>
+                setSettingsForm({ ...settingsForm, onlinePaymentEnabled: e.target.checked })
+              }
+              className="rounded text-[#0F354D]"
+            />
+            <span className="font-semibold text-[#15222E]">
+              Enable Online Card / Wallet / Raast Checkout (Safepay)
+            </span>
+          </label>
+
+          <label className="flex items-center space-x-2 cursor-pointer">
+            <input
+              type="checkbox"
               checked={settingsForm.announcementActive}
               onChange={(e) =>
                 setSettingsForm({ ...settingsForm, announcementActive: e.target.checked })
@@ -353,7 +372,7 @@ export const AdminSettingsTab: React.FC<AdminSettingsTabProps> = ({
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#E3DBCD] pb-3">
           <div>
             <h2 className="font-serif text-lg font-bold text-[#0F354D] flex items-center space-x-2">
-              <ShieldCheck className="w-4 h-4 text-[#B5843A]" />
+              <ShieldCheck className="w-4 h-4 text-[#8A6123]" />
               <span>Private Operational &amp; Internal Settings</span>
             </h2>
             <p className="text-[11px] text-[#526372]">
@@ -542,7 +561,7 @@ export const AdminSettingsTab: React.FC<AdminSettingsTabProps> = ({
                 setMigratingSettings(false);
               }
             }}
-            className="px-4 py-2 bg-[#B5843A] hover:bg-[#93692B] text-white text-xs font-bold rounded-xl cursor-pointer disabled:opacity-50"
+            className="px-4 py-2 bg-[#8A6123] hover:bg-[#73501C] text-white text-xs font-bold rounded-xl cursor-pointer disabled:opacity-50"
           >
             Execute Non-Destructive Split Migration
           </button>

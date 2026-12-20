@@ -36,9 +36,9 @@ export const AdminReviewsTab: React.FC<AdminReviewsTabProps> = ({
               <div className="flex items-center space-x-2 flex-wrap gap-y-1">
                 <span className="font-bold text-[#15222E]">{rev.customerName}</span>
                 <span className="text-[#526372]">• {rev.city}</span>
-                <span className="text-[#B5843A] font-bold tabular-nums">★ {rev.rating}/5</span>
+                <span className="text-[#8A6123] font-bold tabular-nums">★ {rev.rating}/5</span>
                 {rev.verifiedPurchase && (
-                  <span className="text-[10px] bg-emerald-50 text-[#478A33] border border-emerald-200 px-2 py-0.5 rounded font-semibold">
+                  <span className="text-[10px] bg-emerald-50 text-[#366C26] border border-emerald-200 px-2 py-0.5 rounded font-semibold">
                     Verified Order
                   </span>
                 )}

@@ -24,6 +24,7 @@ final class SettingsController
         'freeShippingThreshold',
         'standardShippingRate',
         'codEnabled',
+        'onlinePaymentEnabled',
         'bankDetails',
         'announcementBarMessage',
         'announcementActive',
@@ -437,41 +438,218 @@ final class SettingsController
 
     /**
      * Non-destructive admin backfill: creates only missing documents in target collections.
-     * Never overwrites existing live records.
+     * Never overwrites existing live records and never masks write/auth/network errors as skips.
      */
     public function backfillMissingCatalogAdmin(array $input): array
     {
         $this->auth->requireAdmin();
 
-        $collections = [
-            'categories' => (array) ($input['categories'] ?? []),
-            'shahi_boxes' => (array) ($input['shahiBoxes'] ?? []),
-            'shahi_ingredients' => (array) ($input['shahiIngredients'] ?? []),
-            'products' => (array) ($input['products'] ?? []),
+        $rawCollections = [
+            'categories' => $input['categories'] ?? [],
+            'shahi_boxes' => $input['shahiBoxes'] ?? ($input['shahi_boxes'] ?? []),
+            'shahi_ingredients' => $input['shahiIngredients'] ?? ($input['shahi_ingredients'] ?? []),
+            'products' => $input['products'] ?? [],
         ];
 
-        $created = 0;
-        foreach ($collections as $col => $docs) {
-            foreach ($docs as $doc) {
-                if (!is_array($doc) || empty($doc['id'])) {
+        $created = [];
+        $skipped = [];
+        $failed = [];
+        $createdIds = [];
+        $skippedIds = [];
+        $failedIds = [];
+
+        foreach ($rawCollections as $col => $docs) {
+            if (!is_array($docs)) {
+                $invalidId = $col . '#invalid';
+                $failed[] = [
+                    'collection' => $col,
+                    'id' => $invalidId,
+                    'status' => 422,
+                    'error' => 'Collection payload must be a list of documents.',
+                ];
+                $failedIds[] = $invalidId;
+                continue;
+            }
+
+            foreach ($docs as $idx => $doc) {
+                if (!is_array($doc)) {
+                    $invalidId = $col . '#' . (string) $idx;
+                    $failed[] = [
+                        'collection' => $col,
+                        'id' => $invalidId,
+                        'status' => 422,
+                        'error' => 'Invalid catalog document payload.',
+                    ];
+                    $failedIds[] = $invalidId;
                     continue;
                 }
-                $docId = RequestValidator::cleanString($doc['id'], 128);
-                if (!RequestValidator::isValidDocId($docId)) {
+
+                $rawId = $doc['id'] ?? '';
+                $docId = RequestValidator::cleanString(is_scalar($rawId) ? (string) $rawId : '', 128);
+                if ($col === 'categories' && $docId === 'all') {
                     continue;
                 }
+
+                if ($docId === '' || !RequestValidator::isValidDocId($docId)) {
+                    $invalidId = $docId !== '' ? $docId : $col . '#' . (string) $idx;
+                    $failed[] = [
+                        'collection' => $col,
+                        'id' => $invalidId,
+                        'status' => 422,
+                        'error' => 'Invalid or missing document ID.',
+                    ];
+                    $failedIds[] = $invalidId;
+                    continue;
+                }
+
                 try {
                     $this->firestore->createDocument($col, $docId, $doc);
-                    $created++;
-                } catch (\Throwable) {
-                    // Already exists — preserve existing live data
+                    $created[] = [
+                        'collection' => $col,
+                        'id' => $docId,
+                    ];
+                    $createdIds[] = $docId;
+                } catch (\Throwable $e) {
+                    $classification = $this->classifyBackfillException($e);
+                    if ($classification['kind'] === 'already_exists') {
+                        $skipped[] = [
+                            'collection' => $col,
+                            'id' => $docId,
+                            'reason' => 'ALREADY_EXISTS',
+                        ];
+                        $skippedIds[] = $docId;
+                    } else {
+                        $failed[] = [
+                            'collection' => $col,
+                            'id' => $docId,
+                            'status' => $classification['status'],
+                            'error' => $classification['error'],
+                        ];
+                        $failedIds[] = $docId;
+                    }
                 }
             }
         }
 
+        $totalCreated = count($created);
+        $totalSkipped = count($skipped);
+        $totalFailed = count($failed);
+        $totalAttempted = $totalCreated + $totalSkipped + $totalFailed;
+
+        $success = $totalFailed === 0;
+        if ($totalFailed === 0) {
+            $httpStatus = 200;
+        } elseif ($totalCreated > 0 || $totalSkipped > 0) {
+            $httpStatus = 207;
+        } else {
+            $httpStatus = 500;
+        }
+
+        $errorSummary = null;
+        if ($totalFailed > 0) {
+            $uniqueReasons = array_values(array_unique(array_map(
+                static fn (array $item): string => (string) $item['error'],
+                $failed
+            )));
+            $reasonPreview = implode('; ', array_slice($uniqueReasons, 0, 3));
+            $errorSummary = sprintf(
+                '%d of %d catalog document write(s) failed: %s',
+                $totalFailed,
+                $totalAttempted,
+                $reasonPreview
+            );
+        }
+
+        $body = [
+            'success' => $success,
+            'created' => $created,
+            'skipped' => $skipped,
+            'failed' => $failed,
+            'createdIds' => $createdIds,
+            'skippedIds' => $skippedIds,
+            'failedIds' => $failedIds,
+            'totalAttempted' => $totalAttempted,
+            'totalCreated' => $totalCreated,
+            'totalSkipped' => $totalSkipped,
+            'totalFailed' => $totalFailed,
+            'errorSummary' => $errorSummary,
+            'createdMissingDocs' => $totalCreated,
+        ];
+
+        if ($errorSummary !== null) {
+            $body['error'] = $errorSummary;
+        }
+
         return [
-            'status' => 200,
-            'body' => ['success' => true, 'createdMissingDocs' => $created],
+            'status' => $httpStatus,
+            'body' => $body,
+        ];
+    }
+
+    /**
+     * Classifies Firestore create exceptions strictly so only HTTP 409 ALREADY_EXISTS
+     * counts as a skip, and all other errors return safe, non-sensitive diagnostics.
+     *
+     * @return array{kind: 'already_exists'|'failed', status: ?int, error: string}
+     */
+    private function classifyBackfillException(\Throwable $e): array
+    {
+        $message = trim($e->getMessage());
+        if ($message === 'ALREADY_EXISTS') {
+            return [
+                'kind' => 'already_exists',
+                'status' => 409,
+                'error' => 'ALREADY_EXISTS',
+            ];
+        }
+
+        if (preg_match('/Firestore create error:\s*HTTP\s*(\d{3})/i', $message, $matches) === 1) {
+            $code = (int) $matches[1];
+            if ($code === 401 || $code === 403) {
+                return [
+                    'kind' => 'failed',
+                    'status' => $code,
+                    'error' => sprintf('Firestore authorization failure (HTTP %d).', $code),
+                ];
+            }
+            return [
+                'kind' => 'failed',
+                'status' => $code,
+                'error' => sprintf('Firestore write failure (HTTP %d).', $code),
+            ];
+        }
+
+        if (
+            stripos($message, 'network') !== false ||
+            stripos($message, 'cURL') !== false ||
+            stripos($message, 'timeout') !== false ||
+            stripos($message, 'timed out') !== false
+        ) {
+            return [
+                'kind' => 'failed',
+                'status' => null,
+                'error' => 'Firestore network request failed.',
+            ];
+        }
+
+        if (
+            stripos($message, 'service account') !== false ||
+            stripos($message, 'JWT') !== false ||
+            stripos($message, 'OAuth') !== false ||
+            stripos($message, 'token') !== false ||
+            stripos($message, 'key') !== false
+        ) {
+            return [
+                'kind' => 'failed',
+                'status' => null,
+                'error' => 'Backend Google authentication failure.',
+            ];
+        }
+
+        return [
+            'kind' => 'failed',
+            'status' => null,
+            'error' => 'Firestore document write failed.',
         ];
     }
 
@@ -618,7 +796,7 @@ final class SettingsController
             }
         }
 
-        foreach (['codEnabled', 'announcementActive'] as $boolField) {
+        foreach (['codEnabled', 'onlinePaymentEnabled', 'announcementActive'] as $boolField) {
             if (array_key_exists($boolField, $input) && !is_bool($input[$boolField])) {
                 return sprintf('%s must be a boolean.', $boolField);
             }
@@ -669,6 +847,9 @@ final class SettingsController
         }
         if (array_key_exists('codEnabled', $input)) {
             $patch['codEnabled'] = (bool) $input['codEnabled'];
+        }
+        if (array_key_exists('onlinePaymentEnabled', $input)) {
+            $patch['onlinePaymentEnabled'] = (bool) $input['onlinePaymentEnabled'];
         }
         if (array_key_exists('announcementBarMessage', $input)) {
             $patch['announcementBarMessage'] = RequestValidator::cleanString((string) $input['announcementBarMessage'], 300);

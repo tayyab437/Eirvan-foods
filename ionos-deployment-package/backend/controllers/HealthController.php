@@ -81,6 +81,10 @@ final class HealthController
                 'uploadsWritable' => $uploadsWritable,
                 'credentialsConfigured' => $credentialsPresent,
                 'geminiConfigured' => ($this->config['gemini_api_key'] ?? '') !== '',
+                'paymentGatewayConfigured' => trim((string) ($this->config['payment_gateway']['api_key'] ?? '')) !== ''
+                    && trim((string) ($this->config['payment_gateway']['v1_secret'] ?? '')) !== ''
+                    && trim((string) ($this->config['payment_gateway']['webhook_secret'] ?? '')) !== '',
+                'paymentGatewayEnvironment' => (string) ($this->config['payment_gateway']['environment'] ?? 'sandbox'),
                 'firestoreConnected' => $firestoreConnected,
                 'firestoreNote' => $firestoreNote,
                 'timestamp' => gmdate('c'),

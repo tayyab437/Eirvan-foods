@@ -20,12 +20,12 @@ export const HeroSection: React.FC = () => {
           {/* Left Editorial Copy */}
           <div className="lg:col-span-6 space-y-6">
             <div className="space-y-3">
-              <p className="text-xs uppercase tracking-[0.22em] font-semibold text-[#478A33]">
+              <p className="text-xs uppercase tracking-[0.22em] font-semibold text-[#366C26]">
                 Single-Origin Pantry &amp; Apothecary · Pakistan
               </p>
               <h1
                 className="text-4xl sm:text-5xl lg:text-6xl text-[#0F354D] tracking-tight leading-[1.06] font-semibold"
-                style={{ fontFamily: '"Cormorant Garamond", Georgia, serif' }}
+                style={{ fontFamily: 'var(--font-serif)' }}
               >
                 Nature’s Finest, Thoughtfully Gathered.
               </h1>
@@ -44,7 +44,7 @@ export const HeroSection: React.FC = () => {
                 className="px-7 py-3.5 bg-[#0F354D] hover:bg-[#0A2536] text-[#FAF7F1] font-sans text-xs uppercase tracking-[0.18em] font-bold rounded-xl flex items-center justify-center space-x-2 shadow-md transition-all cursor-pointer group"
               >
                 <span>Explore the Collection</span>
-                <ArrowRight className="w-4 h-4 group-hover:translate-x-1 transition-transform text-[#5AA343]" />
+                <ArrowRight className="w-4 h-4 group-hover:translate-x-1 transition-transform text-[#78C860]" aria-hidden="true" />
               </button>
 
               <button
@@ -61,18 +61,22 @@ export const HeroSection: React.FC = () => {
           <div className="lg:col-span-6 relative">
             <div className="relative mx-auto max-w-lg lg:max-w-none">
               <div className="aspect-4/3 sm:aspect-5/4 rounded-2xl overflow-hidden border border-[#E3DBCD] shadow-lg bg-white relative">
-                <picture className="w-full h-full">
-                  <source srcSet="/assets/images/hero_mediterranean_pantry_mobile.webp" media="(max-width: 640px)" type="image/webp" />
-                  <source srcSet="/assets/images/hero_mediterranean_pantry_1794054052086.webp" type="image/webp" />
+                <picture className="block w-full h-full">
+                  <source
+                    srcSet="/assets/images/hero_mediterranean_pantry_mobile.webp 480w, /assets/images/hero_mediterranean_pantry_1794054052086.webp 720w"
+                    sizes="(max-width: 640px) 100vw, (max-width: 1024px) 512px, 50vw"
+                    type="image/webp"
+                  />
                   <img
-                    src="/assets/images/hero_mediterranean_pantry_mobile.webp"
+                    src="/assets/images/hero_mediterranean_pantry_1794054052086.jpg"
                     alt="Eirvan Foods Natural Goodness Dry Fruits Still Life"
-                    width="600"
-                    height="480"
+                    width="720"
+                    height="538"
+                    loading="eager"
                     fetchPriority="high"
                     decoding="async"
                     onError={(e) => handleImageError(e, LOCAL_FALLBACK_IMAGES.mixed)}
-                    className="w-full h-full object-cover"
+                    className="w-full h-full object-cover block"
                   />
                 </picture>
               </div>
@@ -86,8 +90,8 @@ export const HeroSection: React.FC = () => {
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-5 sm:gap-8">
             <div className="flex items-start space-x-3">
-              <div className="w-9 h-9 rounded-xl bg-white border border-[#E3DBCD] flex items-center justify-center shrink-0 text-[#478A33]">
-                <ShieldCheck className="w-4 h-4" />
+              <div className="w-9 h-9 rounded-xl bg-white border border-[#E3DBCD] flex items-center justify-center shrink-0 text-[#366C26]">
+                <ShieldCheck className="w-4 h-4" aria-hidden="true" />
               </div>
               <div>
                 <h2 className="text-xs uppercase tracking-wider font-bold text-[#0F354D]">
@@ -100,8 +104,8 @@ export const HeroSection: React.FC = () => {
             </div>
 
             <div className="flex items-start space-x-3">
-              <div className="w-9 h-9 rounded-xl bg-white border border-[#E3DBCD] flex items-center justify-center shrink-0 text-[#478A33]">
-                <PackageCheck className="w-4 h-4" />
+              <div className="w-9 h-9 rounded-xl bg-white border border-[#E3DBCD] flex items-center justify-center shrink-0 text-[#366C26]">
+                <PackageCheck className="w-4 h-4" aria-hidden="true" />
               </div>
               <div>
                 <h2 className="text-xs uppercase tracking-wider font-bold text-[#0F354D]">
@@ -114,8 +118,8 @@ export const HeroSection: React.FC = () => {
             </div>
 
             <div className="flex items-start space-x-3">
-              <div className="w-9 h-9 rounded-xl bg-white border border-[#E3DBCD] flex items-center justify-center shrink-0 text-[#478A33]">
-                <Truck className="w-4 h-4" />
+              <div className="w-9 h-9 rounded-xl bg-white border border-[#E3DBCD] flex items-center justify-center shrink-0 text-[#366C26]">
+                <Truck className="w-4 h-4" aria-hidden="true" />
               </div>
               <div>
                 <h2 className="text-xs uppercase tracking-wider font-bold text-[#0F354D]">
@@ -128,8 +132,8 @@ export const HeroSection: React.FC = () => {
             </div>
 
             <div className="flex items-start space-x-3">
-              <div className="w-9 h-9 rounded-xl bg-white border border-[#E3DBCD] flex items-center justify-center shrink-0 text-[#478A33]">
-                <HeartHandshake className="w-4 h-4" />
+              <div className="w-9 h-9 rounded-xl bg-white border border-[#E3DBCD] flex items-center justify-center shrink-0 text-[#366C26]">
+                <HeartHandshake className="w-4 h-4" aria-hidden="true" />
               </div>
               <div>
                 <h2 className="text-xs uppercase tracking-wider font-bold text-[#0F354D]">

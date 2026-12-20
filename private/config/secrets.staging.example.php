@@ -39,4 +39,16 @@ return [
     ],
 
     'trusted_proxies' => [],
+
+    // Safepay Sandbox Gateway configuration for staging testing only
+    'payment_gateway' => [
+        'provider' => 'safepay',
+        'environment' => 'sandbox',
+        'api_key' => '',
+        'v1_secret' => '',
+        'webhook_secret' => '',
+        'base_url' => 'https://sandbox.api.getsafepay.com',
+        'checkout_url' => 'https://sandbox.api.getsafepay.com/components',
+        'redirect_base_url' => 'https://staging.YOUR-IONOS-DOMAIN.com',
+    ],
 ];

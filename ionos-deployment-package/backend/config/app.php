@@ -113,4 +113,31 @@ return [
     ),
     'allowed_origins' => (array) ($secrets['allowed_origins'] ?? $secrets['ALLOWED_ORIGINS'] ?? []),
     'trusted_proxies' => (array) ($secrets['trusted_proxies'] ?? $secrets['TRUSTED_PROXIES'] ?? []),
+    'payment_gateway' => (static function () use ($secrets, $readEnvVar): array {
+        $raw = (array) ($secrets['payment_gateway'] ?? $secrets['PAYMENT_GATEWAY'] ?? []);
+        $env = strtolower(trim((string) (
+            $raw['environment']
+            ?? ($readEnvVar('SAFEPAY_ENV') ?: 'sandbox')
+        )));
+        if (!in_array($env, ['sandbox', 'production'], true)) {
+            $env = 'sandbox';
+        }
+        $defaultBase = $env === 'production'
+            ? 'https://api.getsafepay.com'
+            : 'https://sandbox.api.getsafepay.com';
+        $defaultCheckout = $env === 'production'
+            ? 'https://www.getsafepay.com/components'
+            : 'https://sandbox.api.getsafepay.com/components';
+
+        return [
+            'provider' => 'safepay',
+            'environment' => $env,
+            'api_key' => trim((string) ($raw['api_key'] ?? $raw['apiKey'] ?? $readEnvVar('SAFEPAY_API_KEY'))),
+            'v1_secret' => trim((string) ($raw['v1_secret'] ?? $raw['v1Secret'] ?? $readEnvVar('SAFEPAY_V1_SECRET'))),
+            'webhook_secret' => trim((string) ($raw['webhook_secret'] ?? $raw['webhookSecret'] ?? $readEnvVar('SAFEPAY_WEBHOOK_SECRET'))),
+            'base_url' => rtrim((string) ($raw['base_url'] ?? $raw['baseUrl'] ?? ($readEnvVar('SAFEPAY_BASE_URL') ?: $defaultBase)), '/'),
+            'checkout_url' => rtrim((string) ($raw['checkout_url'] ?? $raw['checkoutUrl'] ?? ($readEnvVar('SAFEPAY_CHECKOUT_URL') ?: $defaultCheckout)), '/'),
+            'redirect_base_url' => rtrim((string) ($raw['redirect_base_url'] ?? $raw['redirectBaseUrl'] ?? ($readEnvVar('SAFEPAY_REDIRECT_BASE_URL') ?: 'https://www.eirvanfoods.com')), '/'),
+        ];
+    })(),
 ];

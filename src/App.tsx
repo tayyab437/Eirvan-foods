@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useEffect, lazy, Suspense } from 'react';
+import React, { useState, useEffect, useRef, lazy, Suspense } from 'react';
 import { StoreProvider, useStore } from './context/StoreContext';
 import { Navbar } from './components/Navbar';
 import { Footer } from './components/Footer';
@@ -7,12 +7,14 @@ import { CategoryGrid } from './components/CategoryGrid';
 import { ProductCard } from './components/ProductCard';
 import { UnboxingGallery } from './components/UnboxingGallery';
 import { RouteSeoManager } from './components/RouteSeoManager';
-import { ProductPageView } from './components/ProductPageView';
-import { Routes, Route, useLocation, useParams, useNavigate, useSearchParams, Navigate } from 'react-router-dom';
-import { LOCAL_FALLBACK_IMAGES, handleImageError } from './utils/imageFallback';
+import { ResponsiveImage } from './components/ResponsiveImage';
+import { useDialogFocus } from './hooks/useDialogFocus';
+import { Routes, Route, useLocation, useNavigate, Navigate } from 'react-router-dom';
+import { LOCAL_FALLBACK_IMAGES } from './utils/imageFallback';
 import { getStoreContactInfo } from './utils/storeSettings';
-import { Product } from './types';
 
+const ShopView = lazy(() => import('./components/ShopView').then(m => ({ default: m.ShopView })));
+const ProductPageView = lazy(() => import('./components/ProductPageView').then(m => ({ default: m.ProductPageView })));
 const CartDrawer = lazy(() => import('./components/CartDrawer').then(m => ({ default: m.CartDrawer })));
 const WishlistDrawer = lazy(() => import('./components/WishlistDrawer').then(m => ({ default: m.WishlistDrawer })));
 const WhatsAppButton = lazy(() => import('./components/WhatsAppButton').then(m => ({ default: m.WhatsAppButton })));
@@ -32,9 +34,6 @@ import {
   Gift,
   ArrowRight,
   ChevronDown,
-  Search,
-  SlidersHorizontal,
-  X,
   Phone,
   MessageCircle,
   Mail,
@@ -47,12 +46,6 @@ const ScrollToTop = () => {
   }, [pathname]);
   return null;
 };
-
-function getProductPrimaryPrice(product: Product): number {
-  const firstVariant = product.variants?.[0];
-  if (!firstVariant) return 0;
-  return firstVariant.salePrice || firstVariant.price;
-}
 
 const HOME_FAQS = [
   {
@@ -90,7 +83,7 @@ const HomeView: React.FC = () => {
       <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="flex flex-col sm:flex-row sm:items-end justify-between mb-10 pb-4 border-b border-[#E3DBCD] gap-4">
           <div>
-            <p className="text-[11px] uppercase tracking-[0.2em] font-semibold text-[#478A33] mb-1.5">
+            <p className="text-[11px] uppercase tracking-[0.2em] font-semibold text-[#366C26] mb-1.5">
               Curated Winter Selection
             </p>
             <h2 className="font-serif text-3xl sm:text-4xl font-semibold text-[#0F354D]">
@@ -100,10 +93,10 @@ const HomeView: React.FC = () => {
           <button
             type="button"
             onClick={() => navigate('/shop')}
-            className="text-xs uppercase tracking-[0.16em] font-bold text-[#0F354D] hover:text-[#478A33] flex items-center space-x-1.5 transition-colors cursor-pointer group self-start sm:self-auto"
+            className="text-xs uppercase tracking-[0.16em] font-bold text-[#0F354D] hover:text-[#366C26] flex items-center space-x-1.5 transition-colors cursor-pointer group self-start sm:self-auto"
           >
             <span>Explore Full Collection</span>
-            <ArrowRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" />
+            <ArrowRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" aria-hidden="true" />
           </button>
         </div>
 
@@ -119,20 +112,21 @@ const HomeView: React.FC = () => {
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-16 items-center">
           <div className="lg:col-span-6 relative">
             <div className="aspect-4/3 sm:aspect-5/4 rounded-2xl overflow-hidden border border-[#E3DBCD] shadow-md bg-white">
-              <img
+              <ResponsiveImage
                 src={LOCAL_FALLBACK_IMAGES.story}
+                fallbackSrc={LOCAL_FALLBACK_IMAGES.mixed}
                 alt="Artisanal hands selecting sun-cured nuts and dates on olive wood"
-                onError={(e) => handleImageError(e, LOCAL_FALLBACK_IMAGES.mixed)}
+                width={640}
+                height={478}
+                sizes="(max-width: 1024px) 100vw, 50vw"
                 className="w-full h-full object-cover hover:scale-102 transition-transform duration-700"
-                loading="lazy"
-                decoding="async"
               />
             </div>
           </div>
 
           <div className="lg:col-span-6 space-y-6">
             <div>
-              <p className="text-[11px] uppercase tracking-[0.2em] font-semibold text-[#478A33] mb-2">
+              <p className="text-[11px] uppercase tracking-[0.2em] font-semibold text-[#366C26] mb-2">
                 Single-Origin Provenance
               </p>
               <h2 className="font-serif text-3xl sm:text-5xl font-semibold text-[#0F354D] leading-tight">
@@ -165,10 +159,10 @@ const HomeView: React.FC = () => {
               <button
                 type="button"
                 onClick={() => navigate('/blog')}
-                className="inline-flex items-center space-x-2 text-xs uppercase tracking-[0.16em] font-bold text-[#0F354D] hover:text-[#478A33] transition-colors cursor-pointer group"
+                className="inline-flex items-center space-x-2 text-xs uppercase tracking-[0.16em] font-bold text-[#0F354D] hover:text-[#366C26] transition-colors cursor-pointer group"
               >
                 <span>Read The Sourcing Chronicles</span>
-                <ArrowRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" />
+                <ArrowRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" aria-hidden="true" />
               </button>
             </div>
           </div>
@@ -180,7 +174,7 @@ const HomeView: React.FC = () => {
         <div className="bg-white border border-[#E3DBCD] rounded-2xl p-6 sm:p-12 lg:p-14 grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-14 items-center shadow-xs">
           <div className="lg:col-span-7 space-y-6">
             <div>
-              <p className="text-[11px] uppercase tracking-[0.2em] font-semibold text-[#478A33] mb-2">
+              <p className="text-[11px] uppercase tracking-[0.2em] font-semibold text-[#366C26] mb-2">
                 Culinary &amp; Restorative Blends
               </p>
               <h2 className="font-serif text-3xl sm:text-4xl lg:text-5xl font-semibold text-[#0F354D] leading-tight">
@@ -217,19 +211,20 @@ const HomeView: React.FC = () => {
                 className="px-7 py-3.5 bg-[#0F354D] hover:bg-[#0A2536] text-[#FAF7F1] text-xs font-bold uppercase tracking-[0.16em] rounded-xl transition-all cursor-pointer shadow-xs inline-flex items-center space-x-2"
               >
                 <span>Explore Stone-Ground Powders</span>
-                <ArrowRight className="w-4 h-4 text-[#5AA343]" />
+                <ArrowRight className="w-4 h-4 text-[#78C860]" aria-hidden="true" />
               </button>
             </div>
           </div>
           <div className="lg:col-span-5">
             <div className="aspect-4/3 sm:aspect-square rounded-2xl overflow-hidden border border-[#E3DBCD] shadow-sm bg-[#F1ECE2]">
-              <img
+              <ResponsiveImage
                 src={LOCAL_FALLBACK_IMAGES.powders}
+                fallbackSrc={LOCAL_FALLBACK_IMAGES.mixed}
                 alt="Golden stone-ground dry fruit powder dusting a wooden spoon"
-                onError={(e) => handleImageError(e, LOCAL_FALLBACK_IMAGES.mixed)}
+                width={640}
+                height={478}
+                sizes="(max-width: 1024px) 100vw, 40vw"
                 className="w-full h-full object-cover hover:scale-102 transition-transform duration-700"
-                loading="lazy"
-                decoding="async"
               />
             </div>
           </div>
@@ -240,7 +235,7 @@ const HomeView: React.FC = () => {
       <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="bg-[#0F354D] rounded-2xl p-8 sm:p-14 border border-[#0A2536] shadow-xl grid grid-cols-1 lg:grid-cols-12 gap-10 items-center text-[#FAF7F1]">
           <div className="lg:col-span-7 space-y-6">
-            <p className="text-[11px] uppercase tracking-[0.22em] font-semibold text-[#5AA343]">
+            <p className="text-[11px] uppercase tracking-[0.22em] font-semibold text-[#78C860]">
               Custom Builders &amp; Concierge Gifting
             </p>
             <h2 className="font-serif text-3xl sm:text-5xl font-semibold text-white leading-tight">
@@ -253,9 +248,9 @@ const HomeView: React.FC = () => {
               <button
                 type="button"
                 onClick={() => navigate('/gift-builder')}
-                className="px-6 py-3.5 bg-[#B5843A] hover:bg-[#93692B] text-white rounded-xl font-bold text-xs uppercase tracking-[0.14em] transition-colors flex items-center space-x-2 cursor-pointer"
+                className="px-6 py-3.5 bg-[#8A6123] hover:bg-[#73501C] text-white rounded-xl font-bold text-xs uppercase tracking-[0.14em] transition-colors flex items-center space-x-2 cursor-pointer"
               >
-                <Gift className="w-4 h-4" />
+                <Gift className="w-4 h-4" aria-hidden="true" />
                 <span>Open Gift Studio</span>
               </button>
               <button
@@ -263,7 +258,7 @@ const HomeView: React.FC = () => {
                 onClick={() => navigate('/select-ingredients')}
                 className="px-6 py-3.5 bg-white text-[#0F354D] hover:bg-[#FAF7F1] rounded-xl font-bold text-xs uppercase tracking-[0.14em] transition-colors flex items-center space-x-2 cursor-pointer"
               >
-                <Sparkles className="w-4 h-4 text-[#478A33]" />
+                <Sparkles className="w-4 h-4 text-[#366C26]" aria-hidden="true" />
                 <span>Custom Shahi Mix</span>
               </button>
               <button
@@ -278,12 +273,13 @@ const HomeView: React.FC = () => {
 
           <div className="lg:col-span-5">
             <div className="aspect-4/3 rounded-2xl overflow-hidden border border-white/15 bg-[#0A2536]">
-              <img
+              <ResponsiveImage
                 src={LOCAL_FALLBACK_IMAGES['gift-boxes']}
+                fallbackSrc={LOCAL_FALLBACK_IMAGES.mixed}
                 alt="Handcrafted Eirvan Foods keepsake gift chest"
-                onError={(e) => handleImageError(e, LOCAL_FALLBACK_IMAGES.mixed)}
-                loading="lazy"
-                decoding="async"
+                width={800}
+                height={597}
+                sizes="(max-width: 1024px) 100vw, 40vw"
                 className="w-full h-full object-cover"
               />
             </div>
@@ -294,7 +290,7 @@ const HomeView: React.FC = () => {
       {/* Interactive FAQ Accordion */}
       <section className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="text-center mb-10">
-          <p className="text-[11px] uppercase tracking-[0.2em] font-semibold text-[#478A33] mb-1.5">
+          <p className="text-[11px] uppercase tracking-[0.2em] font-semibold text-[#366C26] mb-1.5">
             Customer Guidance
           </p>
           <h2 className="font-serif text-3xl sm:text-4xl font-semibold text-[#0F354D]">
@@ -318,6 +314,7 @@ const HomeView: React.FC = () => {
                 >
                   <span className="font-serif text-lg font-semibold text-[#0F354D]">{faq.q}</span>
                   <ChevronDown
+                    aria-hidden="true"
                     className={`w-4 h-4 text-[#0F354D] shrink-0 transition-transform duration-200 ${
                       isOpen ? 'rotate-180' : ''
                     }`}
@@ -342,23 +339,23 @@ const HomeView: React.FC = () => {
               href={contact.telHref}
               className="inline-flex items-center gap-1.5 font-semibold text-[#0F354D] hover:underline tabular-nums"
             >
-              <Phone className="w-3.5 h-3.5 text-[#478A33]" />
+              <Phone className="w-3.5 h-3.5 text-[#366C26]" aria-hidden="true" />
               <span>{contact.phone}</span>
             </a>
             <a
               href={contact.whatsappHref}
               target="_blank"
               rel="noreferrer"
-              className="inline-flex items-center gap-1.5 font-semibold text-[#478A33] hover:underline tabular-nums"
+              className="inline-flex items-center gap-1.5 font-semibold text-[#366C26] hover:underline tabular-nums"
             >
-              <MessageCircle className="w-3.5 h-3.5" />
+              <MessageCircle className="w-3.5 h-3.5" aria-hidden="true" />
               <span>WhatsApp: {contact.whatsapp}</span>
             </a>
             <a
               href={contact.emailHref}
               className="inline-flex items-center gap-1.5 font-semibold text-[#0F354D] hover:underline"
             >
-              <Mail className="w-3.5 h-3.5 text-[#B5843A]" />
+              <Mail className="w-3.5 h-3.5 text-[#8A6123]" aria-hidden="true" />
               <span>{contact.email}</span>
             </a>
           </div>
@@ -371,260 +368,6 @@ const HomeView: React.FC = () => {
   );
 };
 
-const ShopView: React.FC = () => {
-  const { categoryId = 'all' } = useParams<{ categoryId: string }>();
-  const [searchParams, setSearchParams] = useSearchParams();
-  const { products, categories, searchQuery, setSearchQuery, isFirebaseSyncing } = useStore();
-  const navigate = useNavigate();
-
-  const [sortBy, setSortBy] = useState<'featured' | 'price-low' | 'price-high' | 'rating'>('featured');
-  const [maxPriceFilter, setMaxPriceFilter] = useState<number>(18000);
-  const [inStockOnly, setInStockOnly] = useState<boolean>(false);
-  const [mobileFiltersOpen, setMobileFiltersOpen] = useState<boolean>(false);
-
-  const urlQuery = searchParams.get('q') || '';
-  useEffect(() => {
-    if (urlQuery !== searchQuery) {
-      setSearchQuery(urlQuery);
-    }
-  }, [urlQuery, searchQuery, setSearchQuery]);
-
-  const handleLocalSearchChange = (value: string) => {
-    setSearchQuery(value);
-    if (value.trim()) {
-      setSearchParams({ q: value });
-    } else {
-      setSearchParams({});
-    }
-  };
-
-  const filteredProducts = useMemo(() => {
-    const q = searchQuery.trim().toLowerCase();
-    return products
-      .filter((p) => {
-        const matchesCategory = categoryId === 'all' || p.category === categoryId;
-        const basePrice = getProductPrimaryPrice(p);
-        const matchesPrice = basePrice <= maxPriceFilter;
-        const matchesStock = inStockOnly
-          ? p.inStock && (p.variants?.some((v) => v.stock > 0) ?? true)
-          : true;
-        const matchesSearch =
-          !q ||
-          p.name.toLowerCase().includes(q) ||
-          p.shortDescription.toLowerCase().includes(q) ||
-          p.categoryLabel.toLowerCase().includes(q) ||
-          (p.origin || '').toLowerCase().includes(q);
-        return matchesCategory && matchesPrice && matchesStock && matchesSearch;
-      })
-      .sort((a, b) => {
-        const priceA = getProductPrimaryPrice(a);
-        const priceB = getProductPrimaryPrice(b);
-        if (sortBy === 'price-low') return priceA - priceB;
-        if (sortBy === 'price-high') return priceB - priceA;
-        if (sortBy === 'rating') return b.rating - a.rating;
-        return (b.featured ? 1 : 0) - (a.featured ? 1 : 0);
-      });
-  }, [products, categoryId, maxPriceFilter, inStockOnly, searchQuery, sortBy]);
-
-  const resetAllFilters = () => {
-    setMaxPriceFilter(18000);
-    setInStockOnly(false);
-    setSortBy('featured');
-    handleLocalSearchChange('');
-    navigate('/shop/all');
-  };
-
-  return (
-    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 sm:py-14">
-      <div className="text-center max-w-2xl mx-auto mb-10 space-y-2">
-        <p className="text-[11px] uppercase tracking-[0.2em] font-semibold text-[#478A33]">
-          Single-Origin Collection
-        </p>
-        <h1 className="font-serif text-3xl sm:text-5xl font-semibold text-[#0F354D]">
-          The Complete Dry Fruits Pantry
-        </h1>
-      </div>
-
-      {/* Category Tabs */}
-      <div className="flex border-b border-[#E3DBCD] space-x-6 overflow-x-auto pb-3 mb-8 text-xs uppercase tracking-[0.14em] w-full">
-        {categories.map((cat) => {
-          const isSel = categoryId === cat.id;
-          return (
-            <button
-              key={cat.id}
-              type="button"
-              onClick={() => navigate(`/shop/${cat.id}`)}
-              className={`pb-2 transition-all cursor-pointer whitespace-nowrap shrink-0 relative ${
-                isSel
-                  ? 'text-[#0F354D] font-bold border-b-2 border-[#478A33]'
-                  : 'text-[#526372] hover:text-[#0F354D]'
-              }`}
-            >
-              <span>{cat.name}</span>
-              <span className="ml-1.5 text-[10px] text-[#B5843A] tabular-nums">({cat.count})</span>
-            </button>
-          );
-        })}
-      </div>
-
-      {/* Filter & Search Toolbar */}
-      <div className="bg-white border border-[#E3DBCD] rounded-2xl p-4 sm:p-5 mb-10 space-y-4">
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 text-xs">
-          <div className="flex flex-1 items-center gap-3 flex-wrap">
-            <div className="relative flex-1 min-w-[200px]">
-              <Search className="w-4 h-4 text-[#526372] absolute left-3 top-2.5" />
-              <input
-                type="text"
-                value={searchQuery}
-                onChange={(e) => handleLocalSearchChange(e.target.value)}
-                placeholder="Search harvest, origin, or type..."
-                aria-label="Search pantry products"
-                className="w-full pl-9 pr-8 py-2 bg-[#FAF7F1] border border-[#E3DBCD] rounded-xl text-xs text-[#15222E] focus:outline-hidden focus:border-[#0F354D]"
-              />
-              {searchQuery && (
-                <button
-                  type="button"
-                  onClick={() => handleLocalSearchChange('')}
-                  aria-label="Clear search"
-                  className="absolute right-2.5 top-2.5 text-[#526372] hover:text-[#0F354D] cursor-pointer"
-                >
-                  <X className="w-3.5 h-3.5" />
-                </button>
-              )}
-            </div>
-
-            <button
-              type="button"
-              onClick={() => setMobileFiltersOpen(!mobileFiltersOpen)}
-              className="md:hidden px-3 py-2 bg-[#FAF7F1] border border-[#E3DBCD] rounded-xl text-xs font-semibold text-[#0F354D] flex items-center space-x-1.5 cursor-pointer"
-            >
-              <SlidersHorizontal className="w-3.5 h-3.5" />
-              <span>Filters</span>
-            </button>
-          </div>
-
-          <div className="hidden md:flex items-center space-x-5">
-            <div className="flex items-center space-x-2.5">
-              <label htmlFor="shop-max-price" className="text-[#526372] whitespace-nowrap">
-                Max Price
-              </label>
-              <input
-                id="shop-max-price"
-                type="range"
-                min="1000"
-                max="18000"
-                step="500"
-                value={maxPriceFilter}
-                onChange={(e) => setMaxPriceFilter(Number(e.target.value))}
-                className="accent-[#0F354D] cursor-pointer"
-              />
-              <span className="font-bold text-[#0F354D] tabular-nums w-20">
-                Rs. {maxPriceFilter.toLocaleString()}
-              </span>
-            </div>
-
-            <label className="flex items-center space-x-2 text-[#15222E] font-semibold cursor-pointer">
-              <input
-                type="checkbox"
-                checked={inStockOnly}
-                onChange={(e) => setInStockOnly(e.target.checked)}
-                className="rounded accent-[#0F354D]"
-              />
-              <span>In Stock</span>
-            </label>
-          </div>
-
-          <div className="flex items-center justify-between md:justify-end gap-3">
-            <span className="text-[#526372] tabular-nums">
-              <strong className="text-[#0F354D]">{filteredProducts.length}</strong> items
-            </span>
-            <select
-              aria-label="Sort products"
-              value={sortBy}
-              onChange={(e) => setSortBy(e.target.value as typeof sortBy)}
-              className="px-3 py-2 rounded-xl border border-[#E3DBCD] bg-[#FAF7F1] text-xs font-semibold text-[#0F354D]"
-            >
-              <option value="featured">Featured Collection</option>
-              <option value="price-low">Price: Low to High</option>
-              <option value="price-high">Price: High to Low</option>
-              <option value="rating">Highest Rated</option>
-            </select>
-          </div>
-        </div>
-
-        {/* Mobile Collapsible Price & Stock Filters */}
-        {mobileFiltersOpen && (
-          <div className="md:hidden pt-3 border-t border-[#E3DBCD] space-y-3 text-xs">
-            <div className="flex items-center justify-between">
-              <label htmlFor="mobile-max-price" className="text-[#526372] font-semibold">
-                Max Price
-              </label>
-              <span className="font-bold text-[#0F354D] tabular-nums">
-                Rs. {maxPriceFilter.toLocaleString()}
-              </span>
-            </div>
-            <input
-              id="mobile-max-price"
-              type="range"
-              min="1000"
-              max="18000"
-              step="500"
-              value={maxPriceFilter}
-              onChange={(e) => setMaxPriceFilter(Number(e.target.value))}
-              className="w-full accent-[#0F354D]"
-            />
-            <label className="flex items-center space-x-2 text-[#15222E] font-semibold">
-              <input
-                type="checkbox"
-                checked={inStockOnly}
-                onChange={(e) => setInStockOnly(e.target.checked)}
-                className="rounded accent-[#0F354D]"
-              />
-              <span>Show In-Stock Harvests Only</span>
-            </label>
-          </div>
-        )}
-      </div>
-
-      {/* Product Grid or Skeleton */}
-      {isFirebaseSyncing && products.length === 0 ? (
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
-          {[...Array(8)].map((_, i) => (
-            <div key={i} className="bg-white rounded-2xl border border-[#E3DBCD] p-5 space-y-4 animate-pulse">
-              <div className="aspect-4/3 bg-[#F1ECE2] rounded-xl" />
-              <div className="h-4 bg-[#F1ECE2] rounded w-2/3" />
-              <div className="h-3 bg-[#F1ECE2] rounded w-full" />
-              <div className="h-8 bg-[#F1ECE2] rounded w-full" />
-            </div>
-          ))}
-        </div>
-      ) : filteredProducts.length > 0 ? (
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6 sm:gap-7">
-          {filteredProducts.map((product) => (
-            <ProductCard key={product.id} product={product} />
-          ))}
-        </div>
-      ) : (
-        <div className="text-center py-16 bg-white rounded-2xl border border-[#E3DBCD] p-8 space-y-4">
-          <h2 className="font-serif text-2xl font-semibold text-[#0F354D]">
-            No harvests match these filters
-          </h2>
-          <p className="text-xs text-[#526372]">
-            Try raising your price range or clearing active search terms.
-          </p>
-          <button
-            type="button"
-            onClick={resetAllFilters}
-            className="px-6 py-2.5 bg-[#0F354D] hover:bg-[#0A2536] text-[#FAF7F1] text-xs font-bold uppercase tracking-wider rounded-xl cursor-pointer transition-colors"
-          >
-            Reset Filters
-          </button>
-        </div>
-      )}
-    </div>
-  );
-};
-
 const MainContent: React.FC = () => {
   const {
     isAiSommelierOpen,
@@ -632,17 +375,9 @@ const MainContent: React.FC = () => {
     isGiftWizardOpen,
     setIsGiftWizardOpen,
   } = useStore();
+  const giftWizardRef = useRef<HTMLDivElement>(null);
 
-  useEffect(() => {
-    if (!isGiftWizardOpen) return;
-    const handleKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        setIsGiftWizardOpen(false);
-      }
-    };
-    window.addEventListener('keydown', handleKey);
-    return () => window.removeEventListener('keydown', handleKey);
-  }, [isGiftWizardOpen, setIsGiftWizardOpen]);
+  useDialogFocus(isGiftWizardOpen, giftWizardRef, () => setIsGiftWizardOpen(false));
 
   return (
     <div className="min-h-screen flex flex-col bg-[#FAF7F1] w-full max-w-full overflow-x-hidden">
@@ -650,12 +385,12 @@ const MainContent: React.FC = () => {
       <RouteSeoManager />
       <Navbar />
 
-      <main className="flex-1 w-full max-w-full overflow-x-hidden">
+      <main id="main-content" tabIndex={-1} className="flex-1 w-full max-w-full overflow-x-hidden">
         <Routes>
           <Route path="/" element={<HomeView />} />
-          <Route path="/shop" element={<ShopView />} />
-          <Route path="/shop/:categoryId" element={<ShopView />} />
-          <Route path="/product/:slug" element={<ProductPageView />} />
+          <Route path="/shop" element={<Suspense fallback={<div className="p-20 text-center text-sm text-[#526372]">Loading Pantry Collection...</div>}><ShopView /></Suspense>} />
+          <Route path="/shop/:categoryId" element={<Suspense fallback={<div className="p-20 text-center text-sm text-[#526372]">Loading Pantry Collection...</div>}><ShopView /></Suspense>} />
+          <Route path="/product/:slug" element={<Suspense fallback={<div className="p-20 text-center text-sm text-[#526372]">Loading Harvest Details...</div>}><ProductPageView /></Suspense>} />
           <Route path="/gift-builder" element={<Suspense fallback={<div className="p-20 text-center text-sm text-[#526372]">Loading Gift Studio...</div>}><GiftBoxBuilder /></Suspense>} />
           <Route path="/select-ingredients" element={<Suspense fallback={<div className="p-20 text-center text-sm text-[#526372]">Loading Custom Mix Builder...</div>}><CustomMixBuilder /></Suspense>} />
           <Route path="/custom-mix" element={<Suspense fallback={<div className="p-20 text-center text-sm text-[#526372]">Loading Custom Mix Builder...</div>}><CustomMixBuilder /></Suspense>} />
@@ -676,6 +411,7 @@ const MainContent: React.FC = () => {
         {isAiSommelierOpen && <AiSommelierChat />}
         {isGiftWizardOpen && (
           <div
+            ref={giftWizardRef}
             className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#0A2536]/65 backdrop-blur-xs"
             role="dialog"
             aria-modal="true"
@@ -685,12 +421,13 @@ const MainContent: React.FC = () => {
             <div className="relative z-10 w-full max-w-xl">
               <button
                 type="button"
+                data-autofocus="true"
                 onClick={() => setIsGiftWizardOpen(false)}
                 className="mb-3 ml-auto text-white/90 hover:text-white flex items-center gap-2 text-xs font-bold uppercase tracking-wider cursor-pointer"
                 aria-label="Close Gift Wizard"
               >
                 <span>Close</span>
-                <span className="w-7 h-7 rounded-xl border border-white/30 flex items-center justify-center">×</span>
+                <span className="w-7 h-7 rounded-xl border border-white/30 flex items-center justify-center" aria-hidden="true">×</span>
               </button>
               <GiftWizard />
             </div>

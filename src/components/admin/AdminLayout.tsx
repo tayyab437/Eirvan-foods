@@ -1,4 +1,5 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useRef } from 'react';
+import { useDialogFocus } from '../../hooks/useDialogFocus';
 import {
   BarChart3,
   Package,
@@ -54,15 +55,9 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({
   children,
 }) => {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const mobileDrawerRef = useRef<HTMLDivElement>(null);
 
-  useEffect(() => {
-    if (!mobileMenuOpen) return;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setMobileMenuOpen(false);
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [mobileMenuOpen]);
+  useDialogFocus(mobileMenuOpen, mobileDrawerRef, () => setMobileMenuOpen(false));
 
   const handleSelectTab = (tab: AdminTabId) => {
     setActiveTab(tab);
@@ -86,7 +81,7 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({
   const sidebarContent = (
     <div className="space-y-5">
       <div className="px-3.5 py-3 bg-[#FAF7F1] rounded-xl border border-[#E3DBCD] flex items-center space-x-3">
-        <div className="w-9 h-9 rounded-lg bg-[#0F354D] text-[#B5843A] flex items-center justify-center font-bold font-serif text-base shadow-xs shrink-0">
+        <div className="w-9 h-9 rounded-lg bg-[#0F354D] text-[#D9AA62] flex items-center justify-center font-bold font-serif text-base shadow-xs shrink-0">
           E
         </div>
         <div className="min-w-0 flex-1">
@@ -133,7 +128,7 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({
           className={navBtnClass('categories')}
         >
           <div className="flex items-center space-x-2.5">
-            <Layers className="w-4 h-4 text-[#B5843A]" />
+            <Layers className="w-4 h-4 text-[#8A6123]" aria-hidden="true" />
             <span>Categories</span>
           </div>
           <span className={badgeClass('categories')}>{counts.categories}</span>
@@ -258,7 +253,7 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({
           className={navBtnClass('shahi-mix')}
         >
           <div className="flex items-center space-x-2.5">
-            <Gift className="w-4 h-4 text-[#B5843A]" />
+            <Gift className="w-4 h-4 text-[#8A6123]" aria-hidden="true" />
             <span>Shahi Mix Builder</span>
           </div>
           <span className={badgeClass('shahi-mix')}>{counts.shahiIngredients}</span>
@@ -288,12 +283,12 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({
           onClick={() => handleSelectTab('ionos')}
           className={`w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-xs font-bold transition-all cursor-pointer ${
             activeTab === 'ionos'
-              ? 'bg-[#B5843A] text-white shadow-xs'
-              : 'text-[#93692B] hover:bg-[#F1ECE2]'
+              ? 'bg-[#8A6123] text-white shadow-xs'
+              : 'text-[#8A6123] hover:bg-[#F1ECE2]'
           }`}
         >
           <div className="flex items-center space-x-2.5">
-            <Server className="w-4 h-4" />
+            <Server className="w-4 h-4" aria-hidden="true" />
             <span>IONOS PHP Diagnostics</span>
           </div>
         </button>
@@ -303,7 +298,7 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({
       <div className="p-3 bg-[#FAF7F1] rounded-xl border border-[#E3DBCD] text-[11px]">
         <div className="flex items-center justify-between text-[#15222E] font-semibold">
           <span>Catalog &amp; Orders</span>
-          <span className="text-[10px] text-[#478A33] font-bold">
+          <span className="text-[10px] text-[#366C26] font-bold">
             {isFirebaseSyncing ? 'Syncing...' : 'Synced'}
           </span>
         </div>
@@ -351,9 +346,9 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({
           <button
             type="button"
             onClick={() => handleSelectTab('ionos')}
-            className="px-3.5 py-2 bg-[#B5843A] hover:bg-[#93692B] text-white text-xs font-bold rounded-xl flex items-center space-x-1.5 cursor-pointer"
+            className="px-3.5 py-2 bg-[#8A6123] hover:bg-[#73501C] text-white text-xs font-bold rounded-xl flex items-center space-x-1.5 cursor-pointer"
           >
-            <Server className="w-3.5 h-3.5" />
+            <Server className="w-3.5 h-3.5" aria-hidden="true" />
             <span>Diagnostics</span>
           </button>
           <button
@@ -362,7 +357,7 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({
             className="px-3.5 py-2 bg-white border border-[#E3DBCD] text-xs font-bold text-[#15222E] rounded-xl hover:bg-rose-50 hover:text-rose-700 hover:border-rose-200 flex items-center space-x-1.5 cursor-pointer"
             title="Sign Out"
           >
-            <LogOut className="w-3.5 h-3.5" />
+            <LogOut className="w-3.5 h-3.5" aria-hidden="true" />
             <span>Sign Out</span>
           </button>
         </div>
@@ -378,6 +373,7 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({
         {/* Mobile Slide-Out Sidebar Drawer */}
         {mobileMenuOpen && (
           <div
+            ref={mobileDrawerRef}
             role="dialog"
             aria-modal="true"
             aria-label="Admin Navigation"
@@ -391,11 +387,12 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({
                 <span className="font-serif text-lg font-bold text-[#0F354D]">Admin Sections</span>
                 <button
                   type="button"
+                  data-autofocus="true"
                   onClick={() => setMobileMenuOpen(false)}
                   aria-label="Close navigation menu"
                   className="p-1.5 rounded-lg text-[#526372] hover:bg-[#F1ECE2] cursor-pointer"
                 >
-                  <X className="w-5 h-5" />
+                  <X className="w-5 h-5" aria-hidden="true" />
                 </button>
               </div>
               {sidebarContent}

@@ -55,7 +55,7 @@ export const getFirestoreDb = async () => {
     const { initializeFirestore } = await import('firebase/firestore');
     firestoreInstance = initializeFirestore(
       app,
-      { experimentalForceLongPolling: true },
+      { experimentalAutoDetectLongPolling: true },
       firebaseConfig.firestoreDatabaseId
     );
   }

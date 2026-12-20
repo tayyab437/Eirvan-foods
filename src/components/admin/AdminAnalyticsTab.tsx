@@ -35,12 +35,12 @@ export const AdminAnalyticsTab: React.FC<AdminAnalyticsTabProps> = ({
         <div className="p-5 bg-white rounded-2xl border border-[#E3DBCD] shadow-xs">
           <div className="flex items-center justify-between text-[#526372] mb-2">
             <span className="text-xs font-semibold">Recorded Order Revenue</span>
-            <DollarSign className="w-4 h-4 text-[#B5843A]" />
+            <DollarSign className="w-4 h-4 text-[#8A6123]" aria-hidden="true" />
           </div>
           <div className="font-serif text-2xl font-bold text-[#0F354D] tabular-nums">
             Rs. {totalRevenue.toLocaleString()}
           </div>
-          <p className="text-[11px] text-[#478A33] font-medium mt-1 tabular-nums">
+          <p className="text-[11px] text-[#366C26] font-medium mt-1 tabular-nums">
             {completedCount} completed deliveries
           </p>
         </div>
@@ -48,7 +48,7 @@ export const AdminAnalyticsTab: React.FC<AdminAnalyticsTabProps> = ({
         <div className="p-5 bg-white rounded-2xl border border-[#E3DBCD] shadow-xs">
           <div className="flex items-center justify-between text-[#526372] mb-2">
             <span className="text-xs font-semibold">Total Loaded Orders</span>
-            <ShoppingBag className="w-4 h-4 text-[#0F354D]" />
+            <ShoppingBag className="w-4 h-4 text-[#0F354D]" aria-hidden="true" />
           </div>
           <div className="font-serif text-2xl font-bold text-[#15222E] tabular-nums">
             {totalOrdersCount}
@@ -61,7 +61,7 @@ export const AdminAnalyticsTab: React.FC<AdminAnalyticsTabProps> = ({
         <div className="p-5 bg-white rounded-2xl border border-[#E3DBCD] shadow-xs">
           <div className="flex items-center justify-between text-[#526372] mb-2">
             <span className="text-xs font-semibold">Average Order Value</span>
-            <TrendingUp className="w-4 h-4 text-[#B5843A]" />
+            <TrendingUp className="w-4 h-4 text-[#8A6123]" aria-hidden="true" />
           </div>
           <div className="font-serif text-2xl font-bold text-[#15222E] tabular-nums">
             Rs. {averageOrderValue.toLocaleString()}
@@ -74,7 +74,7 @@ export const AdminAnalyticsTab: React.FC<AdminAnalyticsTabProps> = ({
         <div className="p-5 bg-white rounded-2xl border border-[#E3DBCD] shadow-xs">
           <div className="flex items-center justify-between text-[#526372] mb-2">
             <span className="text-xs font-semibold">Low-Stock Variants (&lt;10)</span>
-            <AlertTriangle className="w-4 h-4 text-amber-600" />
+            <AlertTriangle className="w-4 h-4 text-amber-600" aria-hidden="true" />
           </div>
           <div className="font-serif text-2xl font-bold text-rose-700 tabular-nums">
             {lowStockVariants.length}
@@ -133,7 +133,7 @@ export const AdminAnalyticsTab: React.FC<AdminAnalyticsTabProps> = ({
                       Rs. {ord.totalAmount.toLocaleString()}
                     </td>
                     <td className="py-3 text-center">
-                      <span className="px-2.5 py-0.5 rounded text-[10px] font-bold bg-[#B5843A]/15 text-[#93692B]">
+                      <span className="px-2.5 py-0.5 rounded text-[10px] font-bold bg-[#8A6123]/15 text-[#6E4B19]">
                         {ord.orderStatus}
                       </span>
                     </td>

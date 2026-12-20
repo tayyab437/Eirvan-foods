@@ -82,7 +82,7 @@ final class RequestValidator
         }
 
         $paymentMethod = (string) ($data['paymentMethod'] ?? '');
-        if (!in_array($paymentMethod, ['COD', 'BankTransfer', 'Raast'], true)) {
+        if (!in_array($paymentMethod, ['COD', 'BankTransfer', 'Raast', 'Safepay'], true)) {
             $errors[] = 'Invalid payment method selected.';
         }
 

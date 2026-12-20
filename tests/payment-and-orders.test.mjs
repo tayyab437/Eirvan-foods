@@ -115,13 +115,14 @@ test('3. Order flows preserve ZDS-* prefix, COD/BankTransfer/Raast methods, and 
   assert.ok(checkoutSrc.includes("'COD'"));
   assert.ok(checkoutSrc.includes("'BankTransfer'"));
   assert.ok(checkoutSrc.includes("'Raast'"));
+  assert.ok(checkoutSrc.includes("'Safepay'"));
   assert.ok(checkoutSrc.includes('Instant Mobile Banking / IBAN Transfer'));
   assert.ok(checkoutSrc.includes('bankReference'));
   assert.ok(checkoutSrc.includes('idempotencyKey'));
   assert.equal(/raastId/i.test(checkoutSrc), false);
 
   // PHP OrderController & RequestValidator alignment
-  assert.ok(validatorSrc.includes("'COD', 'BankTransfer', 'Raast'"));
+  assert.ok(validatorSrc.includes("'COD', 'BankTransfer', 'Raast', 'Safepay'"));
   assert.ok(validatorSrc.includes('bankReference'));
   assert.ok(orderControllerSrc.includes("'ZDS-'"));
   assert.ok(orderControllerSrc.includes('trackingTokenHash'));
@@ -203,7 +204,7 @@ test('4. Preview API validates order payloads, tracking requests, coupons, and a
   }
 });
 
-test('5. PHP 8.5 compatibility & security controls across all 25 backend/public_html PHP files', () => {
+test('5. PHP 8.5 compatibility & security controls across all 27 backend/public_html PHP files', () => {
   const phpDirs = [path.join(rootDir, 'backend'), path.join(rootDir, 'public_html', 'api')];
   const phpFiles = [];
   function walk(dir) {
@@ -215,7 +216,7 @@ test('5. PHP 8.5 compatibility & security controls across all 25 backend/public_
   }
   for (const d of phpDirs) walk(d);
 
-  assert.equal(phpFiles.length, 25, `Expected 25 PHP files, found ${phpFiles.length}`);
+  assert.equal(phpFiles.length, 27, `Expected 27 PHP files, found ${phpFiles.length}`);
 
   const forbiddenCalls = [
     /\bcurl_close\s*\(/,

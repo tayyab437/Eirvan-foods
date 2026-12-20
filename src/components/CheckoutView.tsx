@@ -2,7 +2,8 @@ import React, { useState } from 'react';
 import { useStore } from '../context/StoreContext';
 import { PaymentMethod } from '../types';
 import { PAKISTAN_CITIES } from '../data/mockData';
-import { LOCAL_FALLBACK_IMAGES, handleImageError } from '../utils/imageFallback';
+import { LOCAL_FALLBACK_IMAGES } from '../utils/imageFallback';
+import { ResponsiveImage } from './ResponsiveImage';
 import {
   ShieldCheck,
   Building,
@@ -14,9 +15,10 @@ import {
   Phone,
   MessageCircle,
   Mail,
+  CreditCard,
 } from 'lucide-react';
 import confetti from 'canvas-confetti';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { isValidPakistaniPhone, normalizePakistaniPhone } from '../utils/phone';
 import { getStoreContactInfo } from '../utils/storeSettings';
 
@@ -29,10 +31,13 @@ export const CheckoutView: React.FC = () => {
     couponDiscount,
     cartTotal,
     placeOrder,
+    initiateOnlinePayment,
+    refreshOrderPaymentStatus,
     settings,
   } = useStore();
 
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
   const contact = getStoreContactInfo(settings);
 
   const [customerName, setCustomerName] = useState('');
@@ -101,6 +106,41 @@ export const CheckoutView: React.FC = () => {
     }
   }, [settings.codEnabled, paymentMethod]);
 
+  const [gatewayNotice, setGatewayNotice] = useState<string | null>(null);
+
+  React.useEffect(() => {
+    const cancelled = searchParams.get('gatewayCancelled');
+    const ref = searchParams.get('ref')?.trim();
+    const token = searchParams.get('token')?.trim();
+    if (cancelled !== '1' || !ref) return;
+
+    let active = true;
+    const baseMsg = `Online payment for order ${ref} was cancelled or not completed. Your shopping bag items have been preserved — you may retry online payment or choose Cash on Delivery / Direct Bank Transfer below.`;
+
+    if (token) {
+      refreshOrderPaymentStatus(ref, token)
+        .then((order) => {
+          if (!active) return;
+          if (order.paymentStatus === 'Paid') {
+            navigate(`/track?gatewayReturn=1&ref=${encodeURIComponent(ref)}&token=${encodeURIComponent(token)}`);
+            return;
+          }
+          setGatewayNotice(
+            `Online payment status for ${ref}: ${order.paymentStatus}. Your shopping bag has been preserved so you can retry or select another payment method.`
+          );
+        })
+        .catch(() => {
+          if (active) setGatewayNotice(baseMsg);
+        });
+    } else {
+      setGatewayNotice(baseMsg);
+    }
+
+    return () => {
+      active = false;
+    };
+  }, [searchParams, refreshOrderPaymentStatus, navigate]);
+
   if (cart.length === 0) {
     return (
       <div className="max-w-3xl mx-auto px-4 py-20 text-center space-y-4">
@@ -159,6 +199,39 @@ export const CheckoutView: React.FC = () => {
         ...(item.customBuild ? { customBuild: item.customBuild } : {}),
       }));
 
+      if (paymentMethod === 'Safepay') {
+        const result = await initiateOnlinePayment({
+          idempotencyKey,
+          customerName: customerName.trim(),
+          customerPhone: normalizePakistaniPhone(customerPhone),
+          customerEmail: customerEmail.trim() || undefined,
+          city,
+          province,
+          address: address.trim(),
+          specialInstructions: specialInstructions.trim() || undefined,
+          paymentMethod: 'Safepay',
+          couponCode: appliedCoupon?.code,
+          items: orderItems,
+        });
+
+        if (result.alreadyPaid || result.order.paymentStatus === 'Paid') {
+          const params = new URLSearchParams({
+            gatewayReturn: '1',
+            ref: result.order.orderNumber,
+            ...(result.trackingToken ? { token: result.trackingToken } : {}),
+          });
+          navigate(`/track?${params.toString()}`);
+          return;
+        }
+
+        if (!result.checkoutUrl) {
+          throw new Error('Payment gateway did not return a hosted checkout URL.');
+        }
+
+        window.location.assign(result.checkoutUrl);
+        return;
+      }
+
       await placeOrder({
         idempotencyKey,
         customerName: customerName.trim(),
@@ -205,14 +278,14 @@ export const CheckoutView: React.FC = () => {
       </button>
 
       <div className="text-center max-w-2xl mx-auto mb-10">
-        <span className="text-[11px] uppercase tracking-[0.22em] font-semibold text-[#B5843A] block mb-1.5">
+        <span className="text-[11px] uppercase tracking-[0.22em] font-semibold text-[#8A6123] block mb-1.5">
           Finalize Selection
         </span>
         <h1 className="font-serif text-3xl sm:text-4xl text-[#0F354D] font-semibold">
           Checkout · Nationwide Delivery
         </h1>
         <p className="text-xs text-[#526372] mt-2 flex items-center justify-center space-x-1.5">
-          <Lock className="w-3.5 h-3.5 text-[#B5843A]" />
+          <Lock className="w-3.5 h-3.5 text-[#8A6123]" aria-hidden="true" />
           <span>Encrypted Order Processing · Direct Dispatch from Central Hub</span>
         </p>
       </div>
@@ -220,6 +293,17 @@ export const CheckoutView: React.FC = () => {
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
         {/* Form (2 cols) */}
         <form onSubmit={handleSubmitOrder} className="lg:col-span-2 space-y-6" noValidate>
+          {gatewayNotice && (
+            <div
+              role="status"
+              data-testid="checkout-gateway-notice"
+              className="p-4 bg-amber-50 border border-amber-200 text-amber-900 rounded-xl text-xs flex items-start space-x-2"
+            >
+              <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-amber-700" />
+              <span>{gatewayNotice}</span>
+            </div>
+          )}
+
           {errorMessage && (
             <div
               role="alert"
@@ -256,7 +340,7 @@ export const CheckoutView: React.FC = () => {
                   value={customerName}
                   onChange={(e) => setCustomerName(e.target.value)}
                   placeholder="e.g. Tariq Mehmood"
-                  className="w-full text-xs p-3 rounded-xl border border-[#E3DBCD] bg-[#FAF7F1] text-[#15222E] focus:outline-hidden focus:border-[#0F354D]"
+                  className="w-full text-xs p-3 rounded-xl border border-[#E3DBCD] bg-[#FAF7F1] text-[#15222E] focus:border-[#0F354D]"
                 />
               </div>
 
@@ -268,7 +352,7 @@ export const CheckoutView: React.FC = () => {
                   Mobile Number (03XX-XXXXXXX) <span className="text-rose-700">*</span>
                 </label>
                 <div className="relative">
-                  <Smartphone className="w-4 h-4 text-[#526372] absolute left-3 top-3.5" />
+                  <Smartphone className="w-4 h-4 text-[#526372] absolute left-3 top-3.5" aria-hidden="true" />
                   <input
                     id="checkout-phone"
                     type="tel"
@@ -276,7 +360,7 @@ export const CheckoutView: React.FC = () => {
                     value={customerPhone}
                     onChange={(e) => setCustomerPhone(e.target.value)}
                     placeholder="0300-1234567"
-                    className="w-full text-xs pl-9 pr-3 py-3 rounded-xl border border-[#E3DBCD] bg-[#FAF7F1] text-[#15222E] focus:outline-hidden focus:border-[#0F354D] tabular-nums"
+                    className="w-full text-xs pl-9 pr-3 py-3 rounded-xl border border-[#E3DBCD] bg-[#FAF7F1] text-[#15222E] focus:border-[#0F354D] tabular-nums"
                   />
                 </div>
                 <span className="text-[10px] text-[#526372] mt-1 block">
@@ -298,7 +382,7 @@ export const CheckoutView: React.FC = () => {
                 value={customerEmail}
                 onChange={(e) => setCustomerEmail(e.target.value)}
                 placeholder="you@example.com"
-                className="w-full text-xs p-3 rounded-xl border border-[#E3DBCD] bg-[#FAF7F1] text-[#15222E] focus:outline-hidden focus:border-[#0F354D]"
+                className="w-full text-xs p-3 rounded-xl border border-[#E3DBCD] bg-[#FAF7F1] text-[#15222E] focus:border-[#0F354D]"
               />
             </div>
           </div>
@@ -374,7 +458,7 @@ export const CheckoutView: React.FC = () => {
                 value={address}
                 onChange={(e) => setAddress(e.target.value)}
                 placeholder="House / Flat No., Street, Sector / Block, Colony or Town"
-                className="w-full text-xs p-3 rounded-xl border border-[#E3DBCD] bg-[#FAF7F1] text-[#15222E] focus:outline-hidden focus:border-[#0F354D] leading-relaxed"
+                className="w-full text-xs p-3 rounded-xl border border-[#E3DBCD] bg-[#FAF7F1] text-[#15222E] focus:border-[#0F354D] leading-relaxed"
               />
             </div>
 
@@ -391,7 +475,7 @@ export const CheckoutView: React.FC = () => {
                 value={specialInstructions}
                 onChange={(e) => setSpecialInstructions(e.target.value)}
                 placeholder="e.g. Ring gate bell, Nearest landmark"
-                className="w-full text-xs p-3 rounded-xl border border-[#E3DBCD] bg-[#FAF7F1] text-[#15222E] focus:outline-hidden focus:border-[#0F354D]"
+                className="w-full text-xs p-3 rounded-xl border border-[#E3DBCD] bg-[#FAF7F1] text-[#15222E] focus:border-[#0F354D]"
               />
             </div>
           </div>
@@ -431,7 +515,7 @@ export const CheckoutView: React.FC = () => {
                       <span className="text-sm font-bold text-[#15222E]">
                         Cash on Delivery (COD)
                       </span>
-                      <span className="bg-[#478A33]/15 text-[#366C26] text-[10px] font-bold px-2 py-0.5 rounded uppercase tracking-wider">
+                      <span className="bg-[#366C26]/15 text-[#366C26] text-[10px] font-bold px-2 py-0.5 rounded uppercase tracking-wider">
                         Standard
                       </span>
                     </div>
@@ -587,6 +671,41 @@ export const CheckoutView: React.FC = () => {
                   )}
                 </div>
               </label>
+
+              {settings.onlinePaymentEnabled === true && (
+                <label
+                  htmlFor="pay-safepay"
+                  data-testid="payment-option-safepay"
+                  className={`p-4 rounded-xl border flex items-start space-x-3.5 cursor-pointer transition-all ${
+                    paymentMethod === 'Safepay'
+                      ? 'border-[#0F354D] bg-[#FAF7F1]'
+                      : 'border-[#E3DBCD] bg-white'
+                  }`}
+                >
+                  <input
+                    id="pay-safepay"
+                    type="radio"
+                    name="payment"
+                    checked={paymentMethod === 'Safepay'}
+                    onChange={() => setPaymentMethod('Safepay')}
+                    className="mt-1 text-[#0F354D]"
+                  />
+                  <div className="flex-1">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <CreditCard className="w-4 h-4 text-[#0F354D]" aria-hidden="true" />
+                      <span className="text-sm font-bold text-[#15222E]">
+                        Online Payment (Card / Wallet / Raast via Safepay)
+                      </span>
+                      <span className="bg-[#0F354D]/10 text-[#0F354D] text-[10px] font-bold px-2 py-0.5 rounded uppercase tracking-wider">
+                        Encrypted Checkout
+                      </span>
+                    </div>
+                    <p className="text-xs text-[#526372] mt-1 leading-relaxed">
+                      Pay securely via Visa, Mastercard, PayPak, mobile wallet, or Raast on Safepay’s hosted checkout. Your order is verified server-to-server before confirmation.
+                    </p>
+                  </div>
+                </label>
+              )}
             </div>
           </div>
 
@@ -595,10 +714,14 @@ export const CheckoutView: React.FC = () => {
             disabled={submitting}
             className="w-full py-4 bg-[#0F354D] hover:bg-[#0A2536] text-[#FAF7F1] rounded-xl text-xs uppercase tracking-widest font-bold flex items-center justify-center space-x-2 shadow-sm transition-all cursor-pointer disabled:opacity-50"
           >
-            <ShieldCheck className="w-4 h-4 text-[#B5843A]" />
+            <ShieldCheck className="w-4 h-4 text-[#D9AA62]" aria-hidden="true" />
             <span className="tabular-nums">
               {submitting
-                ? 'Processing Your Order...'
+                ? paymentMethod === 'Safepay'
+                  ? 'Connecting to Safepay...'
+                  : 'Processing Your Order...'
+                : paymentMethod === 'Safepay'
+                ? `Proceed to Online Payment · Rs. ${cartTotal.toLocaleString()}`
                 : `Confirm Order · Rs. ${cartTotal.toLocaleString()}`}
             </span>
           </button>
@@ -616,11 +739,15 @@ export const CheckoutView: React.FC = () => {
                 key={item.variantId}
                 className="flex items-center space-x-3 text-xs py-1.5 border-b border-[#E3DBCD]/60"
               >
-                <img
+                <ResponsiveImage
                   src={item.imageUrl || LOCAL_FALLBACK_IMAGES.mixed}
+                  fallbackSrc={LOCAL_FALLBACK_IMAGES.mixed}
                   alt={item.productName}
-                  onError={(e) => handleImageError(e, LOCAL_FALLBACK_IMAGES.mixed)}
-                  className="w-12 h-12 rounded-lg object-cover border border-[#E3DBCD] shrink-0 bg-[#F1ECE2]"
+                  width={48}
+                  height={48}
+                  sizes="48px"
+                  pictureClassName="w-12 h-12 rounded-lg overflow-hidden border border-[#E3DBCD] shrink-0 bg-[#F1ECE2] block"
+                  className="w-full h-full object-cover"
                 />
                 <div className="flex-1 min-w-0">
                   <p className="font-bold text-[#15222E] truncate">{item.productName}</p>
@@ -647,7 +774,7 @@ export const CheckoutView: React.FC = () => {
               <span>Shipping to {city}:</span>
               <span className="tabular-nums">
                 {shippingFee === 0 ? (
-                  <span className="text-[#478A33] font-semibold">Complimentary</span>
+                  <span className="text-[#366C26] font-semibold">Complimentary</span>
                 ) : (
                   `Rs. ${shippingFee.toLocaleString()}`
                 )}
@@ -655,7 +782,7 @@ export const CheckoutView: React.FC = () => {
             </div>
 
             {couponDiscount > 0 && (
-              <div className="flex justify-between text-[#478A33] font-semibold">
+              <div className="flex justify-between text-[#366C26] font-semibold">
                 <span>Voucher ({appliedCoupon?.code}):</span>
                 <span className="tabular-nums">- Rs. {couponDiscount.toLocaleString()}</span>
               </div>
@@ -678,23 +805,23 @@ export const CheckoutView: React.FC = () => {
                 href={contact.telHref}
                 className="inline-flex items-center gap-1 text-[#0F354D] font-semibold hover:underline tabular-nums"
               >
-                <Phone className="w-3 h-3 text-[#478A33]" />
+                <Phone className="w-3 h-3 text-[#366C26]" aria-hidden="true" />
                 <span>{contact.phone}</span>
               </a>
               <a
                 href={contact.whatsappHref}
                 target="_blank"
                 rel="noreferrer"
-                className="inline-flex items-center gap-1 text-[#478A33] font-semibold hover:underline tabular-nums"
+                className="inline-flex items-center gap-1 text-[#366C26] font-semibold hover:underline tabular-nums"
               >
-                <MessageCircle className="w-3 h-3" />
+                <MessageCircle className="w-3 h-3" aria-hidden="true" />
                 <span>WhatsApp</span>
               </a>
               <a
                 href={contact.emailHref}
                 className="inline-flex items-center gap-1 text-[#0F354D] font-semibold hover:underline"
               >
-                <Mail className="w-3 h-3 text-[#B5843A]" />
+                <Mail className="w-3 h-3 text-[#8A6123]" aria-hidden="true" />
                 <span>{contact.email}</span>
               </a>
             </div>

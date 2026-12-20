@@ -26,4 +26,16 @@ return [
 
     // Optional trusted reverse proxy IPs if IONOS sits behind a CDN
     'trusted_proxies' => [],
+
+    // Safepay Payment Gateway configuration (never expose v1_secret or webhook_secret to frontend)
+    'payment_gateway' => [
+        'provider' => 'safepay',
+        'environment' => 'sandbox', // Change to 'production' only with live Safepay keys
+        'api_key' => '',            // Safepay Public Merchant API Key
+        'v1_secret' => '',          // Safepay Secret API Key (X-SFPY-MERCHANT-SECRET)
+        'webhook_secret' => '',     // Safepay Shared Webhook Secret (base64 encoded)
+        'base_url' => 'https://sandbox.api.getsafepay.com',
+        'checkout_url' => 'https://sandbox.api.getsafepay.com/components',
+        'redirect_base_url' => 'https://www.eirvanfoods.com',
+    ],
 ];

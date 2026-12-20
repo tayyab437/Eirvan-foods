@@ -1,7 +1,8 @@
 import React, { useState } from 'react';
 import { useStore } from '../context/StoreContext';
 import { ShahiMixBox, ShahiMixIngredient, ShahiMixPortion } from '../types';
-import { LOCAL_FALLBACK_IMAGES, handleImageError } from '../utils/imageFallback';
+import { LOCAL_FALLBACK_IMAGES } from '../utils/imageFallback';
+import { ResponsiveImage } from './ResponsiveImage';
 import {
   Gift,
   Check,
@@ -11,12 +12,15 @@ import {
   Scale,
   ChevronDown,
   ChevronUp,
+  MessageCircle,
 } from 'lucide-react';
+import { getStoreContactInfo } from '../utils/storeSettings';
+import { buildShahiBoxWhatsAppOrderHref } from '../utils/whatsappOrder';
 
 const RIBBON_COLORS = [
   { name: 'Aegean Navy', hex: '#0F354D' },
-  { name: 'Harvest Gold', hex: '#B5843A' },
-  { name: 'Botanical Leaf', hex: '#478A33' },
+  { name: 'Harvest Gold', hex: '#8A6123' },
+  { name: 'Botanical Leaf', hex: '#366C26' },
   { name: 'Deep Slate', hex: '#15222E' },
 ];
 
@@ -45,7 +49,8 @@ function isIngredientPortionAvailable(ing: ShahiMixIngredient, portion: ShahiMix
 }
 
 export const GiftBoxBuilder: React.FC = () => {
-  const { addToCart, setIsCartOpen, shahiMixBoxes, shahiMixIngredients } = useStore();
+  const { addToCart, setIsCartOpen, shahiMixBoxes, shahiMixIngredients, settings } = useStore();
+  const contact = getStoreContactInfo(settings);
 
   const boxes = shahiMixBoxes && shahiMixBoxes.length > 0 ? shahiMixBoxes : [];
   const ingredients = shahiMixIngredients && shahiMixIngredients.length > 0 ? shahiMixIngredients : [];
@@ -83,6 +88,23 @@ export const GiftBoxBuilder: React.FC = () => {
   const fillingsPrice = selectedFillings.reduce((acc, f) => acc + f.portion.price, 0);
   const totalWeightGrams = selectedFillings.reduce((acc, f) => acc + f.portion.weightGrams, 0);
   const totalBoxPrice = (selectedBox?.basePrice || 0) + fillingsPrice;
+  const whatsappOrderHref = selectedBox
+    ? buildShahiBoxWhatsAppOrderHref(contact.whatsapp, {
+        boxName: selectedBox.name,
+        ribbonColor,
+        occasion: giftOccasion,
+        recipient: giftCardRecipient,
+        giftCardMessage,
+        fillings: selectedFillings.map((f) => ({
+          name: f.name,
+          weight: f.portion.weight,
+          weightGrams: f.portion.weightGrams,
+          price: f.portion.price,
+        })),
+        totalWeightGrams,
+        totalPrice: totalBoxPrice,
+      })
+    : contact.whatsappHref;
 
   const handleSelectPortion = (ing: ShahiMixIngredient, portion: ShahiMixPortion) => {
     setBuilderError(null);
@@ -220,7 +242,7 @@ export const GiftBoxBuilder: React.FC = () => {
     return (
       <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-16">
         <div className="bg-white rounded-2xl border border-[#E3DBCD] p-10 text-center space-y-3 shadow-xs">
-          <Gift className="w-10 h-10 text-[#B5843A] mx-auto" />
+          <Gift className="w-10 h-10 text-[#8A6123] mx-auto" aria-hidden="true" />
           <h1 className="font-serif text-2xl sm:text-3xl text-[#0F354D] font-bold">
             Shahi Mix Gift Box Builder Currently Unavailable
           </h1>
@@ -236,7 +258,7 @@ export const GiftBoxBuilder: React.FC = () => {
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 sm:py-12">
       {/* Header */}
       <div className="text-center max-w-2xl mx-auto mb-8 sm:mb-10">
-        <span className="text-[11px] uppercase tracking-[0.22em] font-semibold text-[#B5843A] block mb-2">
+        <span className="text-[11px] uppercase tracking-[0.22em] font-semibold text-[#8A6123] block mb-2">
           Custom Shahi Mix Studio
         </span>
         <h1 className="font-serif text-3xl sm:text-4xl lg:text-5xl text-[#0F354D] font-semibold">
@@ -272,7 +294,7 @@ export const GiftBoxBuilder: React.FC = () => {
           className="w-full px-4 py-3.5 flex items-center justify-between text-left bg-[#F1ECE2]/60"
         >
           <div>
-            <span className="text-[10px] uppercase tracking-widest font-semibold text-[#B5843A] block">
+            <span className="text-[10px] uppercase tracking-widest font-semibold text-[#8A6123] block">
               {selectedBox.name} · {selectedFillings.length}/{selectedBox.capacity} Slots
             </span>
             <span className="font-serif text-base font-bold text-[#0F354D] tabular-nums">
@@ -282,9 +304,9 @@ export const GiftBoxBuilder: React.FC = () => {
           <span className="inline-flex items-center gap-1 text-xs font-semibold text-[#0F354D]">
             <span>{mobileSummaryOpen ? 'Hide' : 'Review'}</span>
             {mobileSummaryOpen ? (
-              <ChevronUp className="w-4 h-4" />
+              <ChevronUp className="w-4 h-4" aria-hidden="true" />
             ) : (
-              <ChevronDown className="w-4 h-4" />
+              <ChevronDown className="w-4 h-4" aria-hidden="true" />
             )}
           </span>
         </button>
@@ -312,7 +334,7 @@ export const GiftBoxBuilder: React.FC = () => {
               onClick={handleAddBoxToCart}
               className="w-full py-3 bg-[#0F354D] hover:bg-[#0A2536] text-[#FAF7F1] rounded-xl text-xs font-bold uppercase tracking-wider flex items-center justify-center gap-2 cursor-pointer"
             >
-              <ShoppingBag className="w-4 h-4 text-[#B5843A]" />
+              <ShoppingBag className="w-4 h-4 text-[#D9AA62]" aria-hidden="true" />
               <span>Add Custom Box · Rs. {totalBoxPrice.toLocaleString()}</span>
             </button>
           </div>
@@ -421,10 +443,13 @@ export const GiftBoxBuilder: React.FC = () => {
                     >
                       <div className="w-full">
                         <div className="aspect-4/3 rounded-xl overflow-hidden mb-3 bg-[#F1ECE2] relative">
-                          <img
+                          <ResponsiveImage
                             src={box.image || LOCAL_FALLBACK_IMAGES['gift-boxes']}
+                            fallbackSrc={LOCAL_FALLBACK_IMAGES['gift-boxes']}
                             alt={box.name}
-                            onError={(e) => handleImageError(e, LOCAL_FALLBACK_IMAGES['gift-boxes'])}
+                            width={480}
+                            height={358}
+                            sizes="(max-width: 640px) 100vw, (max-width: 1024px) 33vw, 240px"
                             className="w-full h-full object-cover"
                           />
                           {!boxAvailable && (
@@ -487,8 +512,8 @@ export const GiftBoxBuilder: React.FC = () => {
                 </div>
 
                 {selectedFillings.length === selectedBox.capacity && (
-                  <span className="bg-[#478A33]/10 text-[#366C26] text-[11px] font-semibold px-2.5 py-1 rounded-md flex items-center space-x-1 border border-[#478A33]/30">
-                    <Check className="w-3.5 h-3.5 text-[#478A33]" />
+                  <span className="bg-[#366C26]/10 text-[#366C26] text-[11px] font-semibold px-2.5 py-1 rounded-md flex items-center space-x-1 border border-[#366C26]/30">
+                    <Check className="w-3.5 h-3.5 text-[#366C26]" aria-hidden="true" />
                     <span>Box Capacity Full</span>
                   </span>
                 )}
@@ -518,11 +543,15 @@ export const GiftBoxBuilder: React.FC = () => {
                       >
                         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                           <div className="flex items-center space-x-3.5">
-                            <img
+                            <ResponsiveImage
                               src={ing.image || LOCAL_FALLBACK_IMAGES.mixed}
+                              fallbackSrc={LOCAL_FALLBACK_IMAGES.mixed}
                               alt={ing.name}
-                              onError={(e) => handleImageError(e, LOCAL_FALLBACK_IMAGES.mixed)}
-                              className="w-16 h-16 rounded-xl object-cover shrink-0 border border-[#E3DBCD]"
+                              width={64}
+                              height={64}
+                              sizes="64px"
+                              pictureClassName="w-16 h-16 rounded-xl overflow-hidden shrink-0 border border-[#E3DBCD] block"
+                              className="w-full h-full object-cover"
                             />
                             <div>
                               <h3 className="text-sm font-bold text-[#15222E]">{ing.name}</h3>
@@ -550,7 +579,7 @@ export const GiftBoxBuilder: React.FC = () => {
                                   onClick={() => handleSelectPortion(ing, portion)}
                                   className={`px-3 py-2 rounded-xl text-xs font-bold transition-all flex flex-col items-center min-w-[74px] ${
                                     !portionAvailable
-                                      ? 'bg-[#F1ECE2] border border-[#E3DBCD] text-[#526372]/60 cursor-not-allowed line-through'
+                                      ? 'bg-[#F1ECE2] border border-[#E3DBCD] text-[#526372] cursor-not-allowed line-through'
                                       : isPortionSel
                                       ? 'bg-[#0F354D] text-white shadow-sm cursor-pointer'
                                       : 'bg-white border border-[#E3DBCD] text-[#15222E] hover:border-[#0F354D] cursor-pointer'
@@ -560,7 +589,7 @@ export const GiftBoxBuilder: React.FC = () => {
                                   <span
                                     className={`text-[10px] font-medium mt-0.5 tabular-nums ${
                                       !portionAvailable
-                                        ? 'text-[#526372]/60'
+                                        ? 'text-[#526372]'
                                         : isPortionSel
                                         ? 'text-[#FAF7F1]/85'
                                         : 'text-[#526372]'
@@ -721,7 +750,7 @@ export const GiftBoxBuilder: React.FC = () => {
         <div className="bg-white rounded-2xl p-6 border border-[#E3DBCD] shadow-sm flex flex-col justify-between h-fit lg:sticky lg:top-24">
           <div>
             <div className="flex items-center space-x-2 mb-2">
-              <Gift className="w-4 h-4 text-[#B5843A]" />
+              <Gift className="w-4 h-4 text-[#8A6123]" aria-hidden="true" />
               <span className="text-[10px] font-bold uppercase tracking-widest text-[#0F354D]">
                 Shahi Mix Summary
               </span>
@@ -736,10 +765,13 @@ export const GiftBoxBuilder: React.FC = () => {
             </p>
 
             <div className="aspect-4/3 rounded-xl overflow-hidden bg-[#F1ECE2] mb-4 border border-[#E3DBCD]">
-              <img
+              <ResponsiveImage
                 src={selectedBox.image || LOCAL_FALLBACK_IMAGES['gift-boxes']}
+                fallbackSrc={LOCAL_FALLBACK_IMAGES['gift-boxes']}
                 alt={selectedBox.name}
-                onError={(e) => handleImageError(e, LOCAL_FALLBACK_IMAGES['gift-boxes'])}
+                width={480}
+                height={358}
+                sizes="(max-width: 1024px) 100vw, 360px"
                 className="w-full h-full object-cover"
               />
             </div>
@@ -783,7 +815,7 @@ export const GiftBoxBuilder: React.FC = () => {
                         aria-label={`Remove ${f.name}`}
                         title="Remove"
                       >
-                        <Trash2 className="w-3.5 h-3.5" />
+                        <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
                       </button>
                     </div>
                   </div>
@@ -795,7 +827,7 @@ export const GiftBoxBuilder: React.FC = () => {
             <div className="bg-[#FAF7F1] p-4 rounded-xl border border-[#E3DBCD] space-y-2 text-xs text-[#526372] mb-6">
               <div className="flex justify-between items-center">
                 <span className="flex items-center space-x-1">
-                  <Scale className="w-3.5 h-3.5 text-[#0F354D]" />
+                  <Scale className="w-3.5 h-3.5 text-[#0F354D]" aria-hidden="true" />
                   <span>Total Net Weight:</span>
                 </span>
                 <span className="font-bold text-[#0F354D] tabular-nums">
@@ -816,7 +848,7 @@ export const GiftBoxBuilder: React.FC = () => {
               </div>
               <div className="flex justify-between">
                 <span>Calligraphy Card:</span>
-                <span className="text-[#478A33] font-semibold">Complimentary</span>
+                <span className="text-[#366C26] font-semibold">Complimentary</span>
               </div>
               <div className="pt-2 border-t border-[#E3DBCD] flex justify-between font-bold text-sm text-[#0F354D]">
                 <span>Total Box Price:</span>
@@ -827,14 +859,27 @@ export const GiftBoxBuilder: React.FC = () => {
             </div>
           </div>
 
-          <button
-            type="button"
-            onClick={handleAddBoxToCart}
-            className="w-full py-4 bg-[#0F354D] hover:bg-[#0A2536] text-[#FAF7F1] rounded-xl text-xs font-bold uppercase tracking-widest flex items-center justify-center space-x-2 shadow-sm transition-all cursor-pointer"
-          >
-            <ShoppingBag className="w-4 h-4 text-[#B5843A]" />
-            <span>Add Custom Shahi Mix to Cart</span>
-          </button>
+          <div className="space-y-2.5">
+            <button
+              type="button"
+              onClick={handleAddBoxToCart}
+              className="w-full py-4 bg-[#0F354D] hover:bg-[#0A2536] text-[#FAF7F1] rounded-xl text-xs font-bold uppercase tracking-widest flex items-center justify-center space-x-2 shadow-sm transition-all cursor-pointer"
+            >
+              <ShoppingBag className="w-4 h-4 text-[#D9AA62]" aria-hidden="true" />
+              <span>Add Custom Shahi Mix to Cart</span>
+            </button>
+
+            <a
+              href={whatsappOrderHref}
+              target="_blank"
+              rel="noopener noreferrer"
+              data-testid="gift-box-whatsapp-order-cta"
+              className="w-full min-h-[44px] py-3.5 px-4 bg-[#366C26] hover:bg-[#2B571E] text-[#FAF7F1] rounded-xl text-xs font-bold uppercase tracking-widest flex items-center justify-center gap-2 shadow-sm transition-colors"
+            >
+              <MessageCircle className="w-4 h-4 shrink-0" aria-hidden="true" />
+              <span>Order on WhatsApp</span>
+            </a>
+          </div>
         </div>
       </div>
     </div>

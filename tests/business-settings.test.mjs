@@ -85,7 +85,7 @@ test('3. Customer-facing UI and SEO files contain zero PFA ID, zero Raast ID, an
 
   for (const rel of ['src/utils/storeSettings.ts', 'index.html', 'public/llms.txt', 'public/llms-full.txt']) {
     const content = fs.readFileSync(path.join(rootDir, rel), 'utf8');
-    assert.ok(content.includes('Mughalpura'), `Expected Mughalpura address in ${rel}`);
+    assert.ok(content.includes('Sahowari, Mughalpura'), `Expected Sahowari, Mughalpura address in ${rel}`);
     assert.ok(content.includes('Lahore'), `Expected Lahore address in ${rel}`);
   }
 

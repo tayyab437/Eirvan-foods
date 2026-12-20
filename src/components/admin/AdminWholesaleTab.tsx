@@ -150,7 +150,7 @@ export const AdminWholesaleTab: React.FC<AdminWholesaleTabProps> = ({
                             e.target.value as WholesaleInquiry['status']
                           )
                         }
-                        className={`w-full text-[10px] font-bold px-2 py-1.5 rounded-lg border outline-hidden ${
+                        className={`w-full text-[10px] font-bold px-2 py-1.5 rounded-lg border ${
                           inquiry.status === 'New'
                             ? 'bg-rose-50 text-rose-700 border-rose-200'
                             : inquiry.status === 'Contacted'
@@ -175,7 +175,7 @@ export const AdminWholesaleTab: React.FC<AdminWholesaleTabProps> = ({
                           href={`https://wa.me/${inquiry.phone.replace(/[^0-9]/g, '')}`}
                           target="_blank"
                           rel="noopener noreferrer"
-                          className="p-1.5 rounded-lg border border-emerald-200 bg-emerald-50 text-[#478A33] hover:bg-emerald-100"
+                          className="p-1.5 rounded-lg border border-emerald-200 bg-emerald-50 text-[#366C26] hover:bg-emerald-100"
                           title="WhatsApp Client"
                           aria-label={`Message ${inquiry.companyName} on WhatsApp`}
                         >

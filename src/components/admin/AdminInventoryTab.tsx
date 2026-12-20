@@ -44,7 +44,7 @@ export const AdminInventoryTab: React.FC<AdminInventoryTabProps> = ({
                         className={`font-bold px-2 py-0.5 rounded tabular-nums ${
                           v.stock < 10
                             ? 'bg-rose-100 text-rose-800'
-                            : 'bg-[#478A33]/15 text-[#366C26]'
+                            : 'bg-[#366C26]/15 text-[#366C26]'
                         }`}
                       >
                         {v.stock} units

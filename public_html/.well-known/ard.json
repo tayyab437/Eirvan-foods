@@ -1,6 +1,7 @@
 {
   "schema_version": "1.0",
   "name": "Eirvan Foods®",
+  "url": "https://www.eirvanfoods.com/",
   "description": "Pakistan's premier single-origin dry fruits and superfoods store.",
   "contact_email": "eirvanfoods@gmail.com",
   "ai_resources": {

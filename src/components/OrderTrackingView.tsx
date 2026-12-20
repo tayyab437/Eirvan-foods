@@ -44,7 +44,7 @@ function loadSavedOrder(): Order | null {
 }
 
 export const OrderTrackingView: React.FC = () => {
-  const { lastPlacedOrder, settings } = useStore();
+  const { lastPlacedOrder, settings, refreshOrderPaymentStatus, clearCart } = useStore();
   const contact = getStoreContactInfo(settings);
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
@@ -59,6 +59,7 @@ export const OrderTrackingView: React.FC = () => {
   const [privacyLevel, setPrivacyLevel] = useState<'full' | 'masked'>('full');
   const [searching, setSearching] = useState(false);
   const [searchError, setSearchError] = useState<string | null>(null);
+  const [gatewayVerifying, setGatewayVerifying] = useState(false);
 
   useEffect(() => {
     if (lastPlacedOrder) {
@@ -71,38 +72,77 @@ export const OrderTrackingView: React.FC = () => {
   useEffect(() => {
     const ref = searchParams.get('ref')?.trim();
     const token = searchParams.get('token')?.trim();
+    const isGatewayReturn = searchParams.get('gatewayReturn') === '1';
     if (!ref || !token) return;
 
     let active = true;
+    let pollTimer: number | null = null;
     setSearching(true);
     setSearchError(null);
 
-    apiRequest<{ success: boolean; privacyLevel?: 'full' | 'masked'; order: Order }>(
-      '/api/tracking',
-      {
-        method: 'POST',
-        body: { orderNumber: ref, trackingToken: token },
-      }
-    )
-      .then((res) => {
-        if (!active) return;
-        setSearchedOrder(res.order);
-        setPrivacyLevel(res.privacyLevel || 'full');
-      })
-      .catch((err: unknown) => {
-        if (!active) return;
-        setSearchError(
-          err instanceof Error ? err.message : 'Unable to locate order for this tracking link.'
-        );
-      })
-      .finally(() => {
-        if (active) setSearching(false);
-      });
+    if (isGatewayReturn) {
+      setGatewayVerifying(true);
+      const pollStatus = async (attempt: number) => {
+        try {
+          const order = await refreshOrderPaymentStatus(ref, token);
+          if (!active) return;
+          setSearchedOrder(order);
+          setPrivacyLevel('full');
+          if (order.paymentStatus === 'Paid') {
+            clearCart();
+            setGatewayVerifying(false);
+            setSearching(false);
+            return;
+          }
+          if (order.paymentMethod === 'Safepay' && order.paymentStatus === 'Pending' && attempt < 4) {
+            pollTimer = window.setTimeout(() => {
+              void pollStatus(attempt + 1);
+            }, 2000);
+            return;
+          }
+          setGatewayVerifying(false);
+          setSearching(false);
+        } catch (err: unknown) {
+          if (!active) return;
+          setGatewayVerifying(false);
+          setSearching(false);
+          setSearchError(
+            err instanceof Error ? err.message : 'Unable to verify online payment status right now.'
+          );
+        }
+      };
+      void pollStatus(0);
+    } else {
+      apiRequest<{ success: boolean; privacyLevel?: 'full' | 'masked'; order: Order }>(
+        '/api/tracking',
+        {
+          method: 'POST',
+          body: { orderNumber: ref, trackingToken: token },
+        }
+      )
+        .then((res) => {
+          if (!active) return;
+          setSearchedOrder(res.order);
+          setPrivacyLevel(res.privacyLevel || 'full');
+        })
+        .catch((err: unknown) => {
+          if (!active) return;
+          setSearchError(
+            err instanceof Error ? err.message : 'Unable to locate order for this tracking link.'
+          );
+        })
+        .finally(() => {
+          if (active) setSearching(false);
+        });
+    }
 
     return () => {
       active = false;
+      if (pollTimer !== null) {
+        window.clearTimeout(pollTimer);
+      }
     };
-  }, [searchParams]);
+  }, [searchParams, refreshOrderPaymentStatus, clearCart]);
 
   const handleSearch = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -154,8 +194,8 @@ export const OrderTrackingView: React.FC = () => {
     <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-12 sm:py-14">
       {/* Search Bar */}
       <div className="text-center max-w-2xl mx-auto mb-10 print:hidden">
-        <div className="inline-flex items-center space-x-1.5 text-[11px] tracking-[0.2em] uppercase font-semibold text-[#B5843A] mb-2">
-          <Truck className="w-3.5 h-3.5" />
+        <div className="inline-flex items-center space-x-1.5 text-[11px] tracking-[0.2em] uppercase font-semibold text-[#8A6123] mb-2">
+          <Truck className="w-3.5 h-3.5" aria-hidden="true" />
           <span>Courier Logistics &amp; Dispatch Verification</span>
         </div>
         <h1 className="font-serif text-3xl sm:text-4xl text-[#0F354D] font-semibold">
@@ -170,7 +210,7 @@ export const OrderTrackingView: React.FC = () => {
             <label htmlFor="track-order-ref" className="sr-only">
               Order Reference Number
             </label>
-            <Search className="w-4 h-4 text-[#526372] absolute left-3.5 top-3.5" />
+            <Search className="w-4 h-4 text-[#526372] absolute left-3.5 top-3.5" aria-hidden="true" />
             <input
               id="track-order-ref"
               type="text"
@@ -178,7 +218,7 @@ export const OrderTrackingView: React.FC = () => {
               value={orderRefInput}
               onChange={(e) => setOrderRefInput(e.target.value)}
               placeholder="Order Ref (e.g. ZDS-2026-A1B2C3)"
-              className="w-full text-xs pl-10 pr-3 py-3 rounded-xl border border-[#E3DBCD] bg-white text-[#15222E] focus:outline-hidden focus:border-[#0F354D] tabular-nums"
+              className="w-full text-xs pl-10 pr-3 py-3 rounded-xl border border-[#E3DBCD] bg-white text-[#15222E] focus:border-[#0F354D] tabular-nums"
             />
           </div>
           <div className="relative sm:col-span-4">
@@ -192,7 +232,7 @@ export const OrderTrackingView: React.FC = () => {
               value={phoneInput}
               onChange={(e) => setPhoneInput(e.target.value)}
               placeholder="03XX-XXXXXXX"
-              className="w-full text-xs px-3.5 py-3 rounded-xl border border-[#E3DBCD] bg-white text-[#15222E] focus:outline-hidden focus:border-[#0F354D] tabular-nums"
+              className="w-full text-xs px-3.5 py-3 rounded-xl border border-[#E3DBCD] bg-white text-[#15222E] focus:border-[#0F354D] tabular-nums"
             />
           </div>
           <button
@@ -217,9 +257,51 @@ export const OrderTrackingView: React.FC = () => {
 
       {searchedOrder ? (
         <div className="space-y-8">
+          {searchedOrder.paymentMethod === 'Safepay' && (
+            <div
+              role="status"
+              data-testid="tracking-gateway-status"
+              className={`p-4 rounded-xl border text-xs flex flex-col sm:flex-row sm:items-center justify-between gap-3 print:hidden ${
+                searchedOrder.paymentStatus === 'Paid'
+                  ? 'bg-emerald-50 border-emerald-200 text-emerald-900'
+                  : searchedOrder.paymentStatus === 'Pending'
+                  ? 'bg-amber-50 border-amber-200 text-amber-900'
+                  : 'bg-rose-50 border-rose-200 text-rose-900'
+              }`}
+            >
+              <div className="space-y-1">
+                <p className="font-bold">
+                  {searchedOrder.paymentStatus === 'Paid'
+                    ? 'Online Payment Verified via Safepay'
+                    : searchedOrder.paymentStatus === 'Pending'
+                    ? gatewayVerifying
+                      ? 'Verifying online payment with Safepay...'
+                      : 'Online Payment Pending Server Verification'
+                    : `Online Payment Status: ${searchedOrder.paymentStatus}`}
+                </p>
+                <p className="text-[11px] opacity-90">
+                  {searchedOrder.paymentStatus === 'Paid'
+                    ? 'Your payment has been cryptographically confirmed and your consignment is queued for dispatch.'
+                    : searchedOrder.paymentStatus === 'Pending'
+                    ? 'We only confirm Safepay orders after server-to-server verification succeeds. Check back shortly if payment was just submitted.'
+                    : 'This online payment did not settle. Your previous cart items remain safe if you would like to retry or choose Cash on Delivery.'}
+                </p>
+              </div>
+              {searchedOrder.paymentStatus !== 'Paid' && (
+                <button
+                  type="button"
+                  onClick={() => navigate('/checkout')}
+                  className="px-4 py-2 rounded-lg bg-[#0F354D] text-white text-[11px] font-bold uppercase tracking-wider shrink-0 cursor-pointer hover:bg-[#0A2536]"
+                >
+                  Return to Checkout
+                </button>
+              )}
+            </div>
+          )}
+
           {privacyLevel === 'masked' && (
             <div className="p-3.5 bg-[#F1ECE2] border border-[#E3DBCD] rounded-xl text-[#15222E] text-xs flex items-center space-x-2 print:hidden">
-              <Lock className="w-4 h-4 text-[#B5843A] shrink-0" />
+              <Lock className="w-4 h-4 text-[#8A6123] shrink-0" aria-hidden="true" />
               <span>
                 Privacy protection active: street address and personal digits are masked during lookup verification.
               </span>
@@ -292,10 +374,10 @@ export const OrderTrackingView: React.FC = () => {
                             className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 ${
                               isCompleted
                                 ? 'bg-[#0F354D] text-[#FAF7F1]'
-                                : 'bg-[#F1ECE2] text-[#526372]/50 border border-[#E3DBCD]'
+                                : 'bg-[#F1ECE2] text-[#526372] border border-[#E3DBCD]'
                             }`}
                           >
-                            <stage.icon className="w-4 h-4" />
+                            <stage.icon className="w-4 h-4" aria-hidden="true" />
                           </div>
                           {idx < TIMELINE_STAGES.length - 1 && (
                             <div
@@ -314,7 +396,7 @@ export const OrderTrackingView: React.FC = () => {
                             {stage.label}
                           </span>
                           {isCurrent && (
-                            <span className="text-[10px] bg-[#B5843A]/15 text-[#93692B] px-2 py-0.5 rounded font-bold">
+                            <span className="text-[10px] bg-[#8A6123]/15 text-[#6E4B19] px-2 py-0.5 rounded font-bold">
                               Active
                             </span>
                           )}
@@ -352,10 +434,10 @@ export const OrderTrackingView: React.FC = () => {
                             className={`w-12 h-12 rounded-xl flex items-center justify-center transition-all ${
                               isCompleted
                                 ? 'bg-[#0F354D] text-[#FAF7F1] shadow-sm'
-                                : 'bg-white text-[#526372]/50 border border-[#E3DBCD]'
-                            } ${isCurrent ? 'ring-4 ring-[#B5843A]/30' : ''}`}
+                                : 'bg-white text-[#526372] border border-[#E3DBCD]'
+                            } ${isCurrent ? 'ring-4 ring-[#8A6123]/30' : ''}`}
                           >
-                            <stage.icon className="w-5 h-5" />
+                            <stage.icon className="w-5 h-5" aria-hidden="true" />
                           </div>
                           <span
                             className={`mt-3 text-[11px] font-bold uppercase tracking-wider ${
@@ -365,7 +447,7 @@ export const OrderTrackingView: React.FC = () => {
                             {stage.label}
                           </span>
                           {isCurrent && (
-                            <span className="text-[10px] bg-[#B5843A]/15 text-[#93692B] px-2 py-0.5 rounded font-bold mt-1">
+                            <span className="text-[10px] bg-[#8A6123]/15 text-[#6E4B19] px-2 py-0.5 rounded font-bold mt-1">
                               Active
                             </span>
                           )}
@@ -380,7 +462,7 @@ export const OrderTrackingView: React.FC = () => {
             {/* Courier dispatch note */}
             <div className="p-4 bg-[#FAF7F1] rounded-xl border border-[#E3DBCD] flex flex-col sm:flex-row sm:items-center justify-between text-xs gap-3">
               <div className="flex items-center space-x-3">
-                <Truck className="w-5 h-5 text-[#B5843A] shrink-0" />
+                <Truck className="w-5 h-5 text-[#8A6123] shrink-0" aria-hidden="true" />
                 <div>
                   <p className="font-semibold text-[#15222E]">
                     Logistics Courier: {searchedOrder.courier || 'TCS Express Pakistan'}
@@ -416,14 +498,17 @@ export const OrderTrackingView: React.FC = () => {
                     <img
                       src="/assets/aistudio/Eirvan_Foods_Natural_Goodness_Logo_8d5cce5b.png"
                       alt="Eirvan Foods"
-                      className="w-full h-full object-contain"
+                      width={72}
+                      height={48}
+                      decoding="async"
+                      className="w-full h-auto object-contain"
                     />
                   </div>
                   <div>
                     <span className="font-serif text-2xl font-bold text-[#0F354D]">
                       Eirvan Foods®
                     </span>
-                    <span className="block text-[10px] font-bold text-[#478A33] tracking-wider uppercase">
+                    <span className="block text-[10px] font-bold text-[#366C26] tracking-wider uppercase">
                       Natural Goodness • Better Tomorrow
                     </span>
                   </div>
@@ -450,7 +535,7 @@ export const OrderTrackingView: React.FC = () => {
               </div>
 
               <div className="sm:text-right">
-                <span className="text-[10px] uppercase tracking-widest text-[#B5843A] font-semibold block">
+                <span className="text-[10px] uppercase tracking-widest text-[#8A6123] font-semibold block">
                   Official Harvest Invoice
                 </span>
                 <span className="font-serif text-xl font-bold text-[#15222E] block mt-0.5 tabular-nums">
@@ -489,12 +574,19 @@ export const OrderTrackingView: React.FC = () => {
                     ? 'Cash on Delivery (COD)'
                     : searchedOrder.paymentMethod === 'BankTransfer'
                     ? 'Direct Bank Transfer'
+                    : searchedOrder.paymentMethod === 'Safepay'
+                    ? 'Online Payment (Safepay)'
                     : 'Instant Mobile Bank Transfer'}
                 </p>
                 <p className="text-[#526372] mt-0.5">
                   Payment Status:{' '}
                   <span className="font-bold text-[#0F354D]">{searchedOrder.paymentStatus}</span>
                 </p>
+                {searchedOrder.gatewayTransactionRef && (
+                  <p className="text-[#526372] mt-0.5 font-mono text-[11px] tabular-nums">
+                    Gateway Ref: {searchedOrder.gatewayTransactionRef}
+                  </p>
+                )}
                 {searchedOrder.specialInstructions && (
                   <p className="text-[#526372] italic mt-1">
                     Note: &quot;{searchedOrder.specialInstructions}&quot;
@@ -555,7 +647,7 @@ export const OrderTrackingView: React.FC = () => {
                   </span>
                 </div>
                 {searchedOrder.discountAmount > 0 && (
-                  <div className="flex justify-between text-[#478A33] font-semibold">
+                  <div className="flex justify-between text-[#366C26] font-semibold">
                     <span>Discount Privilege:</span>
                     <span className="tabular-nums">
                       - Rs. {searchedOrder.discountAmount.toLocaleString()}
@@ -591,8 +683,8 @@ export const OrderTrackingView: React.FC = () => {
                   {contact.email}
                 </a>
               </p>
-              <div className="flex items-center space-x-1.5 text-[#B5843A]">
-                <ShieldCheck className="w-4 h-4" />
+              <div className="flex items-center space-x-1.5 text-[#8A6123]">
+                <ShieldCheck className="w-4 h-4" aria-hidden="true" />
                 <span className="text-[10px] uppercase tracking-wider font-semibold">
                   100% Single-Origin Botanical Guarantee
                 </span>
@@ -602,7 +694,7 @@ export const OrderTrackingView: React.FC = () => {
         </div>
       ) : (
         <div className="text-center py-16 bg-white rounded-2xl border border-[#E3DBCD] p-8 space-y-4">
-          <Package className="w-12 h-12 text-[#B5843A] mx-auto stroke-1" />
+          <Package className="w-12 h-12 text-[#8A6123] mx-auto stroke-1" aria-hidden="true" />
           <h2 className="font-serif text-xl font-bold text-[#15222E]">No Active Orders Found</h2>
           <p className="text-xs text-[#526372] max-w-sm mx-auto leading-relaxed">
             Enter your order reference above or explore our seasonal harvests to place an order.

@@ -1,6 +1,8 @@
 import React, { useState } from 'react';
-import { Server, Download, Copy, CheckCircle2 } from 'lucide-react';
+import { Server, Download, Copy, CheckCircle2, AlertTriangle, XCircle } from 'lucide-react';
 import { apiRequest } from '../../services/apiClient';
+import { CatalogBackfillReport } from '../../types';
+import { classifyBackfillPresentation } from '../../utils/catalogBackfill';
 import {
   IONOS_PHP_SECRETS_TEMPLATE,
   IONOS_DEPLOYMENT_CHECKLIST,
@@ -8,7 +10,7 @@ import {
 import { triggerDownloadFile } from './adminTypes';
 
 interface AdminDiagnosticsTabProps {
-  onBackfillCatalog: () => Promise<{ createdMissingDocs: number }>;
+  onBackfillCatalog: () => Promise<CatalogBackfillReport>;
 }
 
 export const AdminDiagnosticsTab: React.FC<AdminDiagnosticsTabProps> = ({
@@ -18,7 +20,10 @@ export const AdminDiagnosticsTab: React.FC<AdminDiagnosticsTabProps> = ({
   const [healthResult, setHealthResult] = useState<{ ok: boolean; status: number; body: string } | null>(null);
   const [copiedSecrets, setCopiedSecrets] = useState(false);
   const [backfilling, setBackfilling] = useState(false);
-  const [backfillMsg, setBackfillMsg] = useState<string | null>(null);
+  const [backfillReport, setBackfillReport] = useState<CatalogBackfillReport | null>(null);
+  const [backfillError, setBackfillError] = useState<string | null>(null);
+
+  const backfillPresentation = classifyBackfillPresentation(backfillReport, backfillError);
 
   const handleCopySecrets = () => {
     navigator.clipboard.writeText(IONOS_PHP_SECRETS_TEMPLATE);
@@ -29,8 +34,8 @@ export const AdminDiagnosticsTab: React.FC<AdminDiagnosticsTabProps> = ({
   return (
     <div className="py-4 space-y-6">
       <div className="bg-[#0F354D] text-white p-6 sm:p-8 rounded-2xl border border-[#0A2536] space-y-4">
-        <div className="flex items-center space-x-2 text-[#B5843A]">
-          <Server className="w-5 h-5" />
+        <div className="flex items-center space-x-2 text-[#D9AA62]">
+          <Server className="w-5 h-5" aria-hidden="true" />
           <span className="text-xs font-bold uppercase tracking-wider">
             Single-Host IONOS Webspace Architecture
           </span>
@@ -66,7 +71,7 @@ export const AdminDiagnosticsTab: React.FC<AdminDiagnosticsTabProps> = ({
                 setCheckingHealth(false);
               }
             }}
-            className="px-4 py-2.5 bg-[#B5843A] hover:bg-[#93692B] text-white rounded-xl text-xs font-bold flex items-center space-x-2 shadow-xs cursor-pointer disabled:opacity-50"
+            className="px-4 py-2.5 bg-[#8A6123] hover:bg-[#73501C] text-white rounded-xl text-xs font-bold flex items-center space-x-2 shadow-xs cursor-pointer disabled:opacity-50"
           >
             <Server className="w-4 h-4" />
             <span>{checkingHealth ? 'Testing /api/health...' : 'Test /api/health Endpoint'}</span>
@@ -119,7 +124,7 @@ export const AdminDiagnosticsTab: React.FC<AdminDiagnosticsTabProps> = ({
           >
             {copiedSecrets ? (
               <>
-                <CheckCircle2 className="w-3.5 h-3.5 text-[#478A33]" />
+                <CheckCircle2 className="w-3.5 h-3.5 text-[#366C26]" aria-hidden="true" />
                 <span>Copied</span>
               </>
             ) : (
@@ -137,37 +142,112 @@ export const AdminDiagnosticsTab: React.FC<AdminDiagnosticsTabProps> = ({
       </div>
 
       {/* Safe Catalog Backfill */}
-      <div className="bg-white rounded-2xl p-6 sm:p-8 border border-[#E3DBCD] shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div className="space-y-1">
-          <h3 className="font-serif text-lg font-bold text-[#15222E]">
-            Initialize Missing Firestore Catalog Collections (Safe Backfill)
-          </h3>
-          <p className="text-xs text-[#526372] max-w-2xl">
-            Creates missing category, Shahi box packaging, ingredient, or starter product documents in Firestore without overwriting existing records.
-          </p>
-          {backfillMsg && <p className="text-xs font-semibold text-[#478A33] pt-1">{backfillMsg}</p>}
+      <div className="bg-white rounded-2xl p-6 sm:p-8 border border-[#E3DBCD] shadow-xs space-y-4">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div className="space-y-1">
+            <h3 className="font-serif text-lg font-bold text-[#15222E]">
+              Initialize Missing Firestore Catalog Collections (Safe Backfill)
+            </h3>
+            <p className="text-xs text-[#526372] max-w-2xl">
+              Creates missing category, Shahi box packaging, ingredient, or starter product documents in Firestore without overwriting existing records.
+            </p>
+          </div>
+          <button
+            type="button"
+            disabled={backfilling}
+            onClick={async () => {
+              setBackfilling(true);
+              setBackfillReport(null);
+              setBackfillError(null);
+              try {
+                const report = await onBackfillCatalog();
+                setBackfillReport(report);
+              } catch (err) {
+                setBackfillError(err instanceof Error ? err.message : 'Backfill failed.');
+              } finally {
+                setBackfilling(false);
+              }
+            }}
+            className="px-4 py-2.5 bg-[#0F354D] hover:bg-[#0A2536] text-white text-xs font-bold rounded-xl shrink-0 cursor-pointer disabled:opacity-50"
+          >
+            {backfilling ? 'Checking Firestore...' : 'Backfill Missing Docs'}
+          </button>
         </div>
-        <button
-          type="button"
-          disabled={backfilling}
-          onClick={async () => {
-            setBackfilling(true);
-            setBackfillMsg(null);
-            try {
-              const res = await onBackfillCatalog();
-              setBackfillMsg(
-                `Safe backfill completed: ${res.createdMissingDocs} missing catalog document(s) created.`
-              );
-            } catch (err) {
-              setBackfillMsg(err instanceof Error ? err.message : 'Backfill failed.');
-            } finally {
-              setBackfilling(false);
-            }
-          }}
-          className="px-4 py-2.5 bg-[#0F354D] hover:bg-[#0A2536] text-white text-xs font-bold rounded-xl shrink-0 cursor-pointer disabled:opacity-50"
-        >
-          {backfilling ? 'Checking Firestore...' : 'Backfill Missing Docs'}
-        </button>
+
+        {backfillPresentation.tone !== 'idle' && (
+          <div
+            data-testid="backfill-result-banner"
+            data-tone={backfillPresentation.tone}
+            className={`p-4 rounded-xl border text-xs space-y-3 ${
+              backfillPresentation.tone === 'success'
+                ? 'bg-emerald-50 border-emerald-300 text-emerald-950'
+                : backfillPresentation.tone === 'partial_failure'
+                  ? 'bg-amber-50 border-amber-300 text-amber-950'
+                  : 'bg-red-50 border-red-300 text-red-950'
+            }`}
+          >
+            <div className="flex items-start gap-2.5">
+              {backfillPresentation.tone === 'success' ? (
+                <CheckCircle2 className="w-4 h-4 text-emerald-700 shrink-0 mt-0.5" />
+              ) : backfillPresentation.tone === 'partial_failure' ? (
+                <AlertTriangle className="w-4 h-4 text-amber-700 shrink-0 mt-0.5" />
+              ) : (
+                <XCircle className="w-4 h-4 text-red-700 shrink-0 mt-0.5" />
+              )}
+              <div className="space-y-1">
+                <div className="font-bold">
+                  {backfillPresentation.title}
+                  {backfillReport?.httpStatus ? ` (HTTP ${backfillReport.httpStatus})` : ''}
+                </div>
+                <p>{backfillPresentation.summary}</p>
+              </div>
+            </div>
+
+            {backfillReport && (
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-3 pt-1">
+                <div className="bg-white/80 rounded-lg p-3 border border-black/10 space-y-1">
+                  <div className="font-bold uppercase tracking-wider text-[10px] text-[#526372]">
+                    Created IDs ({backfillReport.totalCreated})
+                  </div>
+                  <div className="font-mono text-[11px] break-words text-[#15222E]">
+                    {backfillReport.createdIds.length > 0
+                      ? backfillReport.createdIds.join(', ')
+                      : 'None'}
+                  </div>
+                </div>
+
+                <div className="bg-white/80 rounded-lg p-3 border border-black/10 space-y-1">
+                  <div className="font-bold uppercase tracking-wider text-[10px] text-[#526372]">
+                    Skipped Existing IDs ({backfillReport.totalSkipped})
+                  </div>
+                  <div className="font-mono text-[11px] break-words text-[#15222E]">
+                    {backfillReport.skippedIds.length > 0
+                      ? backfillReport.skippedIds.join(', ')
+                      : 'None'}
+                  </div>
+                </div>
+
+                <div className="bg-white/80 rounded-lg p-3 border border-black/10 space-y-1">
+                  <div className="font-bold uppercase tracking-wider text-[10px] text-[#526372]">
+                    Failed IDs ({backfillReport.totalFailed})
+                  </div>
+                  {backfillReport.failed.length > 0 ? (
+                    <ul className="space-y-1 font-mono text-[11px] text-red-900">
+                      {backfillReport.failed.map((item, idx) => (
+                        <li key={`${item.collection}-${item.id}-${idx}`}>
+                          <span className="font-bold">{item.collection}/{item.id}</span>:{' '}
+                          {item.error}
+                        </li>
+                      ))}
+                    </ul>
+                  ) : (
+                    <div className="font-mono text-[11px] text-[#15222E]">None</div>
+                  )}
+                </div>
+              </div>
+            )}
+          </div>
+        )}
       </div>
 
       {/* Deployment Checklist */}

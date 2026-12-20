@@ -2,7 +2,8 @@ import React, { useState } from 'react';
 import { useStore } from '../context/StoreContext';
 import { useNavigate } from 'react-router-dom';
 import { ShahiMixIngredient, Product, ProductVariant } from '../types';
-import { LOCAL_FALLBACK_IMAGES, handleImageError } from '../utils/imageFallback';
+import { LOCAL_FALLBACK_IMAGES } from '../utils/imageFallback';
+import { ResponsiveImage } from './ResponsiveImage';
 import {
   Plus,
   Trash2,
@@ -14,7 +15,10 @@ import {
   ArrowRight,
   Package,
   Info,
+  MessageCircle,
 } from 'lucide-react';
+import { getStoreContactInfo } from '../utils/storeSettings';
+import { buildCustomMixWhatsAppOrderHref } from '../utils/whatsappOrder';
 
 export interface SelectedMixItem {
   ingredientId: string;
@@ -26,8 +30,9 @@ export interface SelectedMixItem {
 }
 
 export const CustomMixBuilder: React.FC = () => {
-  const { shahiMixIngredients, addToCart, setIsCartOpen } = useStore();
+  const { shahiMixIngredients, addToCart, setIsCartOpen, settings } = useStore();
   const navigate = useNavigate();
+  const contact = getStoreContactInfo(settings);
 
   const [mixTitle, setMixTitle] = useState('My Custom Pantry Super Mix');
   const [customInstructions, setCustomInstructions] = useState('');
@@ -151,6 +156,13 @@ export const CustomMixBuilder: React.FC = () => {
   const totalWeightGrams = selectedItems.reduce((sum, item) => sum + item.weightGrams, 0);
   const totalWeightKg = (totalWeightGrams / 1000).toFixed(2);
   const totalPrice = selectedItems.reduce((sum, item) => sum + item.price, 0);
+  const whatsappOrderHref = buildCustomMixWhatsAppOrderHref(contact.whatsapp, {
+    mixTitle,
+    items: selectedItems,
+    totalWeightGrams,
+    totalPrice,
+    instructions: customInstructions,
+  });
 
   const totalNutrition = selectedItems.reduce(
     (acc, item) => {
@@ -263,8 +275,8 @@ export const CustomMixBuilder: React.FC = () => {
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 space-y-10 w-full overflow-x-hidden">
       {/* Page Header */}
       <div className="text-center max-w-3xl mx-auto space-y-2.5">
-        <span className="inline-flex items-center space-x-2 text-[11px] uppercase tracking-[0.22em] font-semibold text-[#B5843A]">
-          <Sparkles className="w-3.5 h-3.5" />
+        <span className="inline-flex items-center space-x-2 text-[11px] uppercase tracking-[0.22em] font-semibold text-[#8A6123]">
+          <Sparkles className="w-3.5 h-3.5" aria-hidden="true" />
           <span>Bespoke Pantry Crafting</span>
         </span>
         <h1 className="font-serif text-3xl sm:text-5xl text-[#0F354D] leading-tight font-semibold">
@@ -279,16 +291,16 @@ export const CustomMixBuilder: React.FC = () => {
       {addedNotice && (
         <div
           role="status"
-          className="p-4 bg-[#0F354D] text-[#FAF7F1] rounded-xl text-xs font-semibold flex items-center justify-between shadow-sm border border-[#B5843A]/40"
+          className="p-4 bg-[#0F354D] text-[#FAF7F1] rounded-xl text-xs font-semibold flex items-center justify-between shadow-sm border border-[#D9AA62]/40"
         >
           <div className="flex items-center space-x-2.5">
-            <CheckCircle2 className="w-4 h-4 text-[#B5843A] shrink-0" />
+            <CheckCircle2 className="w-4 h-4 text-[#D9AA62] shrink-0" aria-hidden="true" />
             <span>{addedNotice}</span>
           </div>
           <button
             type="button"
             onClick={() => setAddedNotice(null)}
-            className="text-[11px] underline text-[#FAF7F1]/80 hover:text-white cursor-pointer ml-4"
+            className="text-[11px] underline text-[#FAF7F1]/85 hover:text-white cursor-pointer ml-4"
           >
             Dismiss
           </button>
@@ -305,14 +317,14 @@ export const CustomMixBuilder: React.FC = () => {
               <label htmlFor="custom-mix-search" className="sr-only">
                 Search pantry ingredients
               </label>
-              <Search className="w-4 h-4 text-[#526372] absolute left-3.5 top-3" />
+              <Search className="w-4 h-4 text-[#526372] absolute left-3.5 top-3" aria-hidden="true" />
               <input
                 id="custom-mix-search"
                 type="text"
                 placeholder="Search ingredients (e.g. Pine Nuts, Mamra, Ajwa)..."
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                className="w-full pl-10 pr-4 py-2.5 bg-[#FAF7F1] border border-[#E3DBCD] rounded-xl text-xs text-[#15222E] focus:outline-hidden focus:border-[#0F354D]"
+                className="w-full pl-10 pr-4 py-2.5 bg-[#FAF7F1] border border-[#E3DBCD] rounded-xl text-xs text-[#15222E] focus:border-[#0F354D]"
               />
             </div>
 
@@ -363,10 +375,13 @@ export const CustomMixBuilder: React.FC = () => {
                     <div className="p-5 space-y-4">
                       {/* Image & Status */}
                       <div className="aspect-4/3 rounded-xl overflow-hidden bg-[#F1ECE2] relative border border-[#E3DBCD]/60">
-                        <img
+                        <ResponsiveImage
                           src={ing.image || LOCAL_FALLBACK_IMAGES.mixed}
+                          fallbackSrc={LOCAL_FALLBACK_IMAGES.mixed}
                           alt={ing.name}
-                          onError={(e) => handleImageError(e, LOCAL_FALLBACK_IMAGES.mixed)}
+                          width={480}
+                          height={358}
+                          sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw"
                           className="w-full h-full object-cover group-hover:scale-103 transition-transform duration-500"
                         />
                         <span
@@ -444,10 +459,10 @@ export const CustomMixBuilder: React.FC = () => {
                         className={`px-4 py-2.5 rounded-xl text-xs font-bold flex items-center space-x-1.5 transition-all cursor-pointer ${
                           ingAvailable
                             ? 'bg-[#0F354D] hover:bg-[#0A2536] text-[#FAF7F1] shadow-xs'
-                            : 'bg-[#F1ECE2] text-[#526372]/60 cursor-not-allowed'
+                            : 'bg-[#F1ECE2] text-[#526372] cursor-not-allowed'
                         }`}
                       >
-                        <Plus className="w-4 h-4" />
+                        <Plus className="w-4 h-4" aria-hidden="true" />
                         <span>Add ({currentWeightLabel})</span>
                       </button>
                     </div>
@@ -494,44 +509,44 @@ export const CustomMixBuilder: React.FC = () => {
                 value={mixTitle}
                 onChange={(e) => setMixTitle(e.target.value)}
                 placeholder="e.g. Royal Winter Energy Blend"
-                className="w-full px-3.5 py-2.5 bg-[#FAF7F1] border border-[#E3DBCD] rounded-xl text-xs font-serif font-bold text-[#15222E] focus:outline-hidden focus:bg-white focus:border-[#0F354D]"
+                className="w-full px-3.5 py-2.5 bg-[#FAF7F1] border border-[#E3DBCD] rounded-xl text-xs font-serif font-bold text-[#15222E] focus:bg-white focus:border-[#0F354D]"
               />
             </div>
 
             {/* Nutrition Calculator Live Dashboard */}
             {selectedItems.length > 0 && (
-              <div className="bg-[#0F354D] rounded-xl p-4 border border-[#B5843A]/30">
+              <div className="bg-[#0F354D] rounded-xl p-4 border border-[#D9AA62]/30">
                 <div className="flex items-center gap-2 mb-3">
-                  <Sparkles className="w-3.5 h-3.5 text-[#B5843A]" />
+                  <Sparkles className="w-3.5 h-3.5 text-[#D9AA62]" aria-hidden="true" />
                   <span className="text-[10px] font-bold text-[#FAF7F1] uppercase tracking-widest">
                     Live Nutrition Tracker
                   </span>
                 </div>
                 <div className="grid grid-cols-3 gap-3">
                   <div className="text-center">
-                    <div className="text-[10px] text-white/70 uppercase">Calories</div>
+                    <div className="text-[10px] text-white/80 uppercase">Calories</div>
                     <div className="text-lg font-serif font-bold text-white leading-none tabular-nums">
                       {Math.round(totalNutrition.calories)}
                     </div>
-                    <div className="text-[9px] text-[#B5843A]">kcal</div>
+                    <div className="text-[9px] text-[#D9AA62]">kcal</div>
                   </div>
                   <div className="text-center border-x border-white/15 px-2">
-                    <div className="text-[10px] text-white/70 uppercase">Protein</div>
+                    <div className="text-[10px] text-white/80 uppercase">Protein</div>
                     <div className="text-lg font-serif font-bold text-white leading-none tabular-nums">
                       {totalNutrition.protein.toFixed(1)}
                     </div>
-                    <div className="text-[9px] text-[#B5843A]">grams</div>
+                    <div className="text-[9px] text-[#D9AA62]">grams</div>
                   </div>
                   <div className="text-center">
-                    <div className="text-[10px] text-white/70 uppercase">Healthy Fat</div>
+                    <div className="text-[10px] text-white/80 uppercase">Healthy Fat</div>
                     <div className="text-lg font-serif font-bold text-white leading-none tabular-nums">
                       {totalNutrition.fat.toFixed(1)}
                     </div>
-                    <div className="text-[9px] text-[#B5843A]">grams</div>
+                    <div className="text-[9px] text-[#D9AA62]">grams</div>
                   </div>
                 </div>
                 <div className="mt-3 pt-3 border-t border-white/15 flex justify-between items-center">
-                  <span className="text-[10px] text-white/75">Total Carbs</span>
+                  <span className="text-[10px] text-white/80">Total Carbs</span>
                   <span className="text-xs font-bold text-white tabular-nums">
                     {totalNutrition.carbs.toFixed(1)}g
                   </span>
@@ -542,7 +557,7 @@ export const CustomMixBuilder: React.FC = () => {
             {/* Selected Ingredients List */}
             {selectedItems.length === 0 ? (
               <div className="py-10 text-center bg-[#FAF7F1] rounded-xl border border-dashed border-[#E3DBCD] p-6 space-y-3">
-                <Scale className="w-8 h-8 text-[#526372] mx-auto" />
+                <Scale className="w-8 h-8 text-[#526372] mx-auto" aria-hidden="true" />
                 <p className="text-xs text-[#526372]">
                   Your custom mix tray is empty. Pick ingredients to see live nutrition and pricing.
                 </p>
@@ -555,15 +570,19 @@ export const CustomMixBuilder: React.FC = () => {
                     className="p-3 bg-[#FAF7F1] rounded-xl border border-[#E3DBCD] flex items-center justify-between gap-3 text-xs"
                   >
                     <div className="flex items-center space-x-3 min-w-0">
-                      <img
+                      <ResponsiveImage
                         src={item.image || LOCAL_FALLBACK_IMAGES.mixed}
+                        fallbackSrc={LOCAL_FALLBACK_IMAGES.mixed}
                         alt={item.name}
-                        onError={(e) => handleImageError(e, LOCAL_FALLBACK_IMAGES.mixed)}
-                        className="w-10 h-10 rounded-lg object-cover border border-[#E3DBCD] shrink-0"
+                        width={40}
+                        height={40}
+                        sizes="40px"
+                        pictureClassName="w-10 h-10 rounded-lg overflow-hidden border border-[#E3DBCD] shrink-0 block"
+                        className="w-full h-full object-cover"
                       />
                       <div className="min-w-0">
                         <span className="font-bold text-[#15222E] block truncate">{item.name}</span>
-                        <span className="text-[11px] text-[#B5843A] font-semibold tabular-nums">
+                        <span className="text-[11px] text-[#8A6123] font-semibold tabular-nums">
                           {item.weightLabel} ({item.weightGrams}g)
                         </span>
                       </div>
@@ -579,7 +598,7 @@ export const CustomMixBuilder: React.FC = () => {
                         className="text-[#526372] hover:text-rose-700 cursor-pointer p-1"
                         aria-label={`Remove ${item.name}`}
                       >
-                        <Trash2 className="w-4 h-4" />
+                        <Trash2 className="w-4 h-4" aria-hidden="true" />
                       </button>
                     </div>
                   </div>
@@ -590,7 +609,7 @@ export const CustomMixBuilder: React.FC = () => {
             {/* Weight & Price Calculations Box */}
             <div className="p-4 bg-[#0F354D] text-[#FAF7F1] rounded-xl space-y-3">
               <div className="flex items-center justify-between text-xs border-b border-white/15 pb-2">
-                <span className="text-[#B5843A] font-bold uppercase text-[10px] tracking-wider">
+                <span className="text-[#D9AA62] font-bold uppercase text-[10px] tracking-wider">
                   Total Mix Weight
                 </span>
                 <span className="font-bold tabular-nums">
@@ -600,8 +619,8 @@ export const CustomMixBuilder: React.FC = () => {
 
               <div className="flex items-center justify-between">
                 <div>
-                  <span className="text-xs text-white/85 block">Mix Subtotal</span>
-                  <span className="text-[10px] text-[#FAF7F1]/75">Free Delivery over Rs. 3,500</span>
+                  <span className="text-xs text-white/90 block">Mix Subtotal</span>
+                  <span className="text-[10px] text-[#FAF7F1]/80">Free Delivery over Rs. 3,500</span>
                 </div>
                 <span className="font-serif text-2xl font-bold text-white tabular-nums">
                   Rs. {totalPrice.toLocaleString()}
@@ -623,7 +642,7 @@ export const CustomMixBuilder: React.FC = () => {
                 value={customInstructions}
                 onChange={(e) => setCustomInstructions(e.target.value)}
                 placeholder="e.g. Vacuum pack each ingredient separately..."
-                className="w-full p-2.5 bg-[#FAF7F1] border border-[#E3DBCD] rounded-xl text-xs text-[#15222E] focus:outline-hidden focus:border-[#0F354D]"
+                className="w-full p-2.5 bg-[#FAF7F1] border border-[#E3DBCD] rounded-xl text-xs text-[#15222E] focus:border-[#0F354D]"
               />
             </div>
 
@@ -636,10 +655,10 @@ export const CustomMixBuilder: React.FC = () => {
                 className={`w-full py-3.5 rounded-xl font-bold text-xs uppercase tracking-wider flex items-center justify-center space-x-2 transition-all cursor-pointer ${
                   selectedItems.length > 0
                     ? 'bg-[#0F354D] hover:bg-[#0A2536] text-[#FAF7F1] shadow-sm'
-                    : 'bg-[#F1ECE2] text-[#526372]/60 cursor-not-allowed'
+                    : 'bg-[#F1ECE2] text-[#526372] cursor-not-allowed'
                 }`}
               >
-                <ShoppingBag className="w-4 h-4 text-[#B5843A]" />
+                <ShoppingBag className="w-4 h-4 text-[#D9AA62]" aria-hidden="true" />
                 <span>Add Custom Mix to Cart</span>
               </button>
 
@@ -650,19 +669,30 @@ export const CustomMixBuilder: React.FC = () => {
                 className={`w-full py-3 rounded-xl font-bold text-xs uppercase tracking-wider flex items-center justify-center space-x-2 transition-all cursor-pointer border ${
                   selectedItems.length > 0
                     ? 'border-[#0F354D] text-[#0F354D] hover:bg-[#0F354D] hover:text-white'
-                    : 'border-[#E3DBCD] text-[#526372]/60 cursor-not-allowed'
+                    : 'border-[#E3DBCD] text-[#526372] cursor-not-allowed'
                 }`}
               >
                 <span>Instant Checkout</span>
-                <ArrowRight className="w-3.5 h-3.5" />
+                <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
               </button>
+
+              <a
+                href={whatsappOrderHref}
+                target="_blank"
+                rel="noopener noreferrer"
+                data-testid="custom-mix-whatsapp-order-cta"
+                className="w-full min-h-[44px] py-3.5 px-4 rounded-xl font-bold text-xs uppercase tracking-wider bg-[#366C26] hover:bg-[#2B571E] text-[#FAF7F1] flex items-center justify-center gap-2 shadow-sm transition-colors"
+              >
+                <MessageCircle className="w-4 h-4 shrink-0" aria-hidden="true" />
+                <span>Order on WhatsApp</span>
+              </a>
             </div>
           </div>
 
           {/* Guarantee Box */}
           <div className="p-4 bg-white rounded-2xl border border-[#E3DBCD] text-xs text-[#526372] space-y-1.5">
             <div className="flex items-center space-x-2 text-[#0F354D] font-semibold">
-              <Info className="w-4 h-4 text-[#B5843A]" />
+              <Info className="w-4 h-4 text-[#8A6123]" aria-hidden="true" />
               <span>Freshness &amp; Sourcing Promise</span>
             </div>
             <p className="text-[11px] leading-relaxed">

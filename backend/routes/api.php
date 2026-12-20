@@ -19,6 +19,7 @@ return static function (array $container): void {
 
     // Parse JSON input for write requests (bounded to 512KB), skipping raw JSON read for multipart image uploads
     $input = [];
+    $rawBody = '';
     $contentType = strtolower((string) ($_SERVER['CONTENT_TYPE'] ?? ''));
     $isMultipart = str_starts_with($contentType, 'multipart/form-data');
 
@@ -84,6 +85,26 @@ return static function (array $container): void {
     }
     if ($method === 'POST' && $route === '/tracking') {
         $send($container['tracking']->lookup($input));
+        return;
+    }
+
+    // Online Payments (Safepay)
+    if ($method === 'POST' && $route === '/payments/initiate') {
+        $send($container['payments']->initiate($input));
+        return;
+    }
+    if ($method === 'GET' && $route === '/payments/status') {
+        $send($container['payments']->getStatus($_GET));
+        return;
+    }
+    if ($method === 'POST' && $route === '/payments/webhook/safepay') {
+        $webhookHeaders = [
+            'x-sfpy-signature' => (string) ($_SERVER['HTTP_X_SFPY_SIGNATURE'] ?? ''),
+            'x-sfpy-timestamp' => (string) ($_SERVER['HTTP_X_SFPY_TIMESTAMP'] ?? ''),
+            'x-sfpy-event-id' => (string) ($_SERVER['HTTP_X_SFPY_EVENT_ID'] ?? ''),
+            'x-sfpy-event-type' => (string) ($_SERVER['HTTP_X_SFPY_EVENT_TYPE'] ?? ''),
+        ];
+        $send($container['payments']->handleWebhook($rawBody, $webhookHeaders));
         return;
     }
 

@@ -75,8 +75,8 @@ const WholesaleForm: React.FC = () => {
     return (
       <div className="min-h-[60vh] flex items-center justify-center bg-[#FAF7F1] px-4">
         <div className="max-w-md w-full bg-white rounded-2xl shadow-lg p-8 text-center border border-[#E3DBCD]">
-          <div className="w-16 h-16 bg-[#478A33]/10 rounded-2xl flex items-center justify-center mx-auto mb-5">
-            <CheckCircle className="w-9 h-9 text-[#478A33]" />
+          <div className="w-16 h-16 bg-[#366C26]/10 rounded-2xl flex items-center justify-center mx-auto mb-5">
+            <CheckCircle className="w-9 h-9 text-[#366C26]" aria-hidden="true" />
           </div>
           <h1 className="text-3xl font-serif font-bold text-[#0F354D] mb-3">
             Inquiry Received
@@ -103,11 +103,11 @@ const WholesaleForm: React.FC = () => {
           {/* Left Side: Content */}
           <div className="space-y-8">
             <div>
-              <span className="text-[11px] uppercase tracking-[0.22em] font-semibold text-[#B5843A] block mb-2">
+              <span className="text-[11px] uppercase tracking-[0.22em] font-semibold text-[#8A6123] block mb-2">
                 B2B &amp; Bespoke Event Concierge
               </span>
               <h1 className="text-4xl sm:text-5xl font-serif font-bold text-[#0F354D] mb-5 leading-tight">
-                Elevated Solutions for <span className="text-[#B5843A]">Wholesale &amp; Gifting</span>
+                Elevated Solutions for <span className="text-[#8A6123]">Wholesale &amp; Gifting</span>
               </h1>
               <p className="text-base text-[#526372] leading-relaxed max-w-xl">
                 Curate corporate gifting, wedding favors, or bulk pantry stock with single-origin mountain dry fruits and keepsake boxes. Competitive wholesale tiers and custom branding included.
@@ -148,7 +148,7 @@ const WholesaleForm: React.FC = () => {
             <div className="p-7 bg-[#0F354D] rounded-2xl text-[#FAF7F1] space-y-4">
               <div>
                 <h2 className="font-serif text-xl font-bold mb-1.5 flex items-center gap-2">
-                  <Phone className="w-5 h-5 text-[#B5843A]" /> Direct Concierge Desk
+                  <Phone className="w-5 h-5 text-[#D9AA62]" aria-hidden="true" /> Direct Concierge Desk
                 </h2>
                 <p className="text-sm text-white/80">
                   Need immediate assistance with a bulk order or event timeline?
@@ -157,9 +157,9 @@ const WholesaleForm: React.FC = () => {
               <div className="space-y-2.5 text-sm">
                 <a
                   href={contact.telHref}
-                  className="flex items-center gap-2.5 text-xl sm:text-2xl font-bold text-[#B5843A] hover:text-white transition-colors tabular-nums"
+                  className="flex items-center gap-2.5 text-xl sm:text-2xl font-bold text-[#D9AA62] hover:text-white transition-colors tabular-nums"
                 >
-                  <Phone className="w-4 h-4 shrink-0" />
+                  <Phone className="w-4 h-4 shrink-0" aria-hidden="true" />
                   <span>{contact.phone}</span>
                 </a>
                 <div className="flex flex-wrap items-center gap-x-5 gap-y-2 pt-1 text-xs text-[#EEF3F6]">
@@ -167,16 +167,16 @@ const WholesaleForm: React.FC = () => {
                     href={contact.whatsappHref}
                     target="_blank"
                     rel="noreferrer"
-                    className="inline-flex items-center gap-1.5 hover:text-[#5AA343] transition-colors font-semibold tabular-nums"
+                    className="inline-flex items-center gap-1.5 hover:text-[#78C860] transition-colors font-semibold tabular-nums"
                   >
-                    <MessageCircle className="w-3.5 h-3.5 text-[#5AA343]" />
+                    <MessageCircle className="w-3.5 h-3.5 text-[#78C860]" aria-hidden="true" />
                     <span>WhatsApp: {contact.whatsapp}</span>
                   </a>
                   <a
                     href={contact.emailHref}
                     className="inline-flex items-center gap-1.5 hover:text-white transition-colors font-semibold"
                   >
-                    <Mail className="w-3.5 h-3.5 text-[#B5843A]" />
+                    <Mail className="w-3.5 h-3.5 text-[#D9AA62]" aria-hidden="true" />
                     <span>{contact.email}</span>
                   </a>
                 </div>
@@ -193,7 +193,7 @@ const WholesaleForm: React.FC = () => {
                     htmlFor="ws-company"
                     className="text-xs font-bold uppercase tracking-wider text-[#15222E] mb-1.5 flex items-center gap-1.5"
                   >
-                    <Building2 className="w-3.5 h-3.5 text-[#B5843A]" /> Company Name
+                    <Building2 className="w-3.5 h-3.5 text-[#8A6123]" aria-hidden="true" /> Company Name
                   </label>
                   <input
                     id="ws-company"
@@ -204,7 +204,7 @@ const WholesaleForm: React.FC = () => {
                     value={formData.companyName}
                     onChange={handleChange}
                     placeholder="Enter company or event name"
-                    className="w-full px-3.5 py-3 text-xs rounded-xl border border-[#E3DBCD] bg-[#FAF7F1] text-[#15222E] focus:outline-hidden focus:border-[#0F354D]"
+                    className="w-full px-3.5 py-3 text-xs rounded-xl border border-[#E3DBCD] bg-[#FAF7F1] text-[#15222E] focus:border-[#0F354D]"
                   />
                 </div>
                 <div>
@@ -212,7 +212,7 @@ const WholesaleForm: React.FC = () => {
                     htmlFor="ws-contact"
                     className="text-xs font-bold uppercase tracking-wider text-[#15222E] mb-1.5 flex items-center gap-1.5"
                   >
-                    <User className="w-3.5 h-3.5 text-[#B5843A]" /> Contact Person
+                    <User className="w-3.5 h-3.5 text-[#8A6123]" aria-hidden="true" /> Contact Person
                   </label>
                   <input
                     id="ws-contact"
@@ -223,7 +223,7 @@ const WholesaleForm: React.FC = () => {
                     value={formData.contactName}
                     onChange={handleChange}
                     placeholder="Your full name"
-                    className="w-full px-3.5 py-3 text-xs rounded-xl border border-[#E3DBCD] bg-[#FAF7F1] text-[#15222E] focus:outline-hidden focus:border-[#0F354D]"
+                    className="w-full px-3.5 py-3 text-xs rounded-xl border border-[#E3DBCD] bg-[#FAF7F1] text-[#15222E] focus:border-[#0F354D]"
                   />
                 </div>
               </div>
@@ -234,7 +234,7 @@ const WholesaleForm: React.FC = () => {
                     htmlFor="ws-phone"
                     className="text-xs font-bold uppercase tracking-wider text-[#15222E] mb-1.5 flex items-center gap-1.5"
                   >
-                    <Phone className="w-3.5 h-3.5 text-[#B5843A]" /> Phone Number
+                    <Phone className="w-3.5 h-3.5 text-[#8A6123]" aria-hidden="true" /> Phone Number
                   </label>
                   <input
                     id="ws-phone"
@@ -246,7 +246,7 @@ const WholesaleForm: React.FC = () => {
                     value={formData.phone}
                     onChange={handleChange}
                     placeholder="e.g. 0300 1234567"
-                    className="w-full px-3.5 py-3 text-xs rounded-xl border border-[#E3DBCD] bg-[#FAF7F1] text-[#15222E] focus:outline-hidden focus:border-[#0F354D] tabular-nums"
+                    className="w-full px-3.5 py-3 text-xs rounded-xl border border-[#E3DBCD] bg-[#FAF7F1] text-[#15222E] focus:border-[#0F354D] tabular-nums"
                   />
                 </div>
                 <div>
@@ -254,7 +254,7 @@ const WholesaleForm: React.FC = () => {
                     htmlFor="ws-email"
                     className="text-xs font-bold uppercase tracking-wider text-[#15222E] mb-1.5 flex items-center gap-1.5"
                   >
-                    <Mail className="w-3.5 h-3.5 text-[#B5843A]" /> Email Address
+                    <Mail className="w-3.5 h-3.5 text-[#8A6123]" aria-hidden="true" /> Email Address
                   </label>
                   <input
                     id="ws-email"
@@ -266,7 +266,7 @@ const WholesaleForm: React.FC = () => {
                     value={formData.email}
                     onChange={handleChange}
                     placeholder="your@email.com"
-                    className="w-full px-3.5 py-3 text-xs rounded-xl border border-[#E3DBCD] bg-[#FAF7F1] text-[#15222E] focus:outline-hidden focus:border-[#0F354D]"
+                    className="w-full px-3.5 py-3 text-xs rounded-xl border border-[#E3DBCD] bg-[#FAF7F1] text-[#15222E] focus:border-[#0F354D]"
                   />
                 </div>
               </div>
@@ -283,7 +283,7 @@ const WholesaleForm: React.FC = () => {
                   name="inquiryType"
                   value={formData.inquiryType}
                   onChange={handleChange}
-                  className="w-full px-3.5 py-3 text-xs rounded-xl border border-[#E3DBCD] bg-[#FAF7F1] text-[#15222E] focus:outline-hidden focus:border-[#0F354D]"
+                  className="w-full px-3.5 py-3 text-xs rounded-xl border border-[#E3DBCD] bg-[#FAF7F1] text-[#15222E] focus:border-[#0F354D]"
                 >
                   <option value="Corporate Gifting">Corporate Gifting</option>
                   <option value="Wholesale Purchase">Wholesale Purchase</option>
@@ -309,7 +309,7 @@ const WholesaleForm: React.FC = () => {
                     value={formData.estimatedQuantity}
                     onChange={handleChange}
                     placeholder="e.g. 50 boxes / 100 kg"
-                    className="w-full px-3.5 py-3 text-xs rounded-xl border border-[#E3DBCD] bg-[#FAF7F1] text-[#15222E] focus:outline-hidden focus:border-[#0F354D]"
+                    className="w-full px-3.5 py-3 text-xs rounded-xl border border-[#E3DBCD] bg-[#FAF7F1] text-[#15222E] focus:border-[#0F354D]"
                   />
                 </div>
                 <div>
@@ -317,7 +317,7 @@ const WholesaleForm: React.FC = () => {
                     htmlFor="ws-date"
                     className="text-xs font-bold uppercase tracking-wider text-[#15222E] mb-1.5 flex items-center gap-1.5"
                   >
-                    <Calendar className="w-3.5 h-3.5 text-[#B5843A]" /> Preferred Date
+                    <Calendar className="w-3.5 h-3.5 text-[#8A6123]" aria-hidden="true" /> Preferred Date
                   </label>
                   <input
                     id="ws-date"
@@ -325,7 +325,7 @@ const WholesaleForm: React.FC = () => {
                     name="eventDate"
                     value={formData.eventDate}
                     onChange={handleChange}
-                    className="w-full px-3.5 py-3 text-xs rounded-xl border border-[#E3DBCD] bg-[#FAF7F1] text-[#15222E] focus:outline-hidden focus:border-[#0F354D]"
+                    className="w-full px-3.5 py-3 text-xs rounded-xl border border-[#E3DBCD] bg-[#FAF7F1] text-[#15222E] focus:border-[#0F354D]"
                   />
                 </div>
               </div>
@@ -335,7 +335,7 @@ const WholesaleForm: React.FC = () => {
                   htmlFor="ws-message"
                   className="text-xs font-bold uppercase tracking-wider text-[#15222E] mb-1.5 flex items-center gap-1.5"
                 >
-                  <MessageSquare className="w-3.5 h-3.5 text-[#B5843A]" /> Message / Requirements
+                  <MessageSquare className="w-3.5 h-3.5 text-[#8A6123]" aria-hidden="true" /> Message / Requirements
                 </label>
                 <textarea
                   id="ws-message"
@@ -345,7 +345,7 @@ const WholesaleForm: React.FC = () => {
                   onChange={handleChange}
                   rows={4}
                   placeholder="Tell us about your specific needs..."
-                  className="w-full px-3.5 py-3 text-xs rounded-xl border border-[#E3DBCD] bg-[#FAF7F1] text-[#15222E] focus:outline-hidden focus:border-[#0F354D] resize-none"
+                  className="w-full px-3.5 py-3 text-xs rounded-xl border border-[#E3DBCD] bg-[#FAF7F1] text-[#15222E] focus:border-[#0F354D] resize-none"
                 />
               </div>
 
@@ -367,7 +367,7 @@ const WholesaleForm: React.FC = () => {
                   <div className="w-5 h-5 border-2 border-white border-t-transparent rounded-full animate-spin" />
                 ) : (
                   <>
-                    <Send className="w-4 h-4 text-[#B5843A]" />
+                    <Send className="w-4 h-4 text-[#D9AA62]" aria-hidden="true" />
                     <span>Submit Inquiry</span>
                   </>
                 )}

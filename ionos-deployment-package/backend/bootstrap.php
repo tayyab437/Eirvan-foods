@@ -7,6 +7,7 @@ use Eirvan\Controllers\CouponController;
 use Eirvan\Controllers\HealthController;
 use Eirvan\Controllers\MediaController;
 use Eirvan\Controllers\OrderController;
+use Eirvan\Controllers\PaymentController;
 use Eirvan\Controllers\ProductController;
 use Eirvan\Controllers\ReviewController;
 use Eirvan\Controllers\SettingsController;
@@ -20,6 +21,7 @@ use Eirvan\Services\FirestoreService;
 use Eirvan\Services\GeminiService;
 use Eirvan\Services\GoogleJwtService;
 use Eirvan\Services\LoggerService;
+use Eirvan\Services\SafepayService;
 
 if (!defined('EIRVAN_REQUEST_ID')) {
     try {
@@ -102,6 +104,8 @@ $rateLimit = new RateLimitMiddleware(
 
 $auth = new AuthMiddleware($authVerifier, $firestore, $logger);
 $gemini = new GeminiService((string) $config['gemini_api_key'], $logger);
+$safepay = new SafepayService((array) ($config['payment_gateway'] ?? []), $logger);
+$orders = new OrderController($firestore, $auth, $rateLimit, $logger);
 $media = new MediaController((string) $config['uploads_dir'], $firestore, $auth, $rateLimit, $logger);
 
 return [
@@ -110,7 +114,8 @@ return [
     'health' => new HealthController($config, $jwtService, $firestore, $auth),
     'auth' => new AuthController($auth),
     'media' => $media,
-    'orders' => new OrderController($firestore, $auth, $rateLimit, $logger),
+    'orders' => $orders,
+    'payments' => new PaymentController($firestore, $orders, $safepay, $rateLimit, $logger),
     'tracking' => new TrackingController($firestore, $rateLimit),
     'products' => new ProductController($firestore, $auth, $rateLimit, $media),
     'coupons' => new CouponController($firestore, $auth, $rateLimit),

@@ -1,21 +1,14 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useRef } from 'react';
 import { usePWAInstall } from '../hooks/usePWAInstall';
 import { Download, X } from 'lucide-react';
+import { useDialogFocus } from '../hooks/useDialogFocus';
 
 export const PWAInstallButton: React.FC = () => {
   const { isInstallable, isInstalled, isIOS, install } = usePWAInstall();
   const [showIOSGuide, setShowIOSGuide] = useState(false);
+  const dialogRef = useRef<HTMLDivElement>(null);
 
-  useEffect(() => {
-    if (!showIOSGuide) return;
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        setShowIOSGuide(false);
-      }
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [showIOSGuide]);
+  useDialogFocus(showIOSGuide, dialogRef, () => setShowIOSGuide(false));
 
   if (isInstalled) {
     return null;
@@ -26,9 +19,9 @@ export const PWAInstallButton: React.FC = () => {
       <button
         type="button"
         onClick={install}
-        className="flex items-center space-x-2 bg-[#478A33] hover:bg-[#366C26] text-white px-3.5 py-2 rounded-xl text-xs font-bold transition-all shadow-xs cursor-pointer group"
+        className="flex items-center space-x-2 bg-[#366C26] hover:bg-[#2B571E] text-white px-3.5 py-2 rounded-xl text-xs font-bold transition-all shadow-xs cursor-pointer group"
       >
-        <Download className="w-3.5 h-3.5 group-hover:translate-y-0.5 transition-transform" />
+        <Download className="w-3.5 h-3.5 group-hover:translate-y-0.5 transition-transform" aria-hidden="true" />
         <span>Install App</span>
       </button>
     );
@@ -40,14 +33,15 @@ export const PWAInstallButton: React.FC = () => {
         <button
           type="button"
           onClick={() => setShowIOSGuide(true)}
-          className="flex items-center space-x-2 border border-[#478A33] text-[#478A33] hover:bg-[#478A33]/5 px-3.5 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer"
+          className="flex items-center space-x-2 border border-[#366C26] text-[#366C26] hover:bg-[#366C26]/5 px-3.5 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer"
         >
-          <Download className="w-3.5 h-3.5" />
+          <Download className="w-3.5 h-3.5" aria-hidden="true" />
           <span>Add to Home Screen</span>
         </button>
 
         {showIOSGuide && (
           <div
+            ref={dialogRef}
             role="dialog"
             aria-modal="true"
             aria-labelledby="pwa-ios-title"
@@ -59,11 +53,12 @@ export const PWAInstallButton: React.FC = () => {
             <div className="w-full max-w-sm rounded-2xl bg-[#FAF7F1] p-6 shadow-2xl border border-[#E3DBCD] relative">
               <button
                 type="button"
+                data-autofocus="true"
                 onClick={() => setShowIOSGuide(false)}
                 aria-label="Close installation guide"
                 className="absolute top-4 right-4 text-[#526372] hover:text-[#15222E] cursor-pointer"
               >
-                <X className="w-5 h-5" />
+                <X className="w-5 h-5" aria-hidden="true" />
               </button>
 
               <div className="flex flex-col items-center text-center space-y-4 pt-2">
@@ -71,16 +66,19 @@ export const PWAInstallButton: React.FC = () => {
                   <img
                     src="/pwa-192x192.png"
                     alt="Eirvan Foods"
+                    width={64}
+                    height={64}
+                    decoding="async"
                     className="w-full h-full object-contain rounded-lg"
                   />
                 </div>
 
-                <h3
+                <h2
                   id="pwa-ios-title"
                   className="text-lg font-serif font-bold text-[#0F354D]"
                 >
                   Install on iPhone / iPad
-                </h3>
+                </h2>
                 <p className="text-sm text-[#526372] leading-relaxed">
                   To install Eirvan Foods as an app for quick access to your pantry harvests:
                 </p>

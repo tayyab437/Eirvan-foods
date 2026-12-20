@@ -8,10 +8,7 @@
     RewriteRule ^ index.php [L,QSA]
 </IfModule>
 
-<IfModule mod_headers.c>
-    Header always set Cache-Control "private, no-store, no-cache, must-revalidate, max-age=0"
-    Header always set CDN-Cache-Control "no-store"
-    Header always set Surrogate-Control "no-store"
-    Header always set Pragma "no-cache"
-    Header always set Expires "0"
-</IfModule>
+# API Cache-Control, CDN-Cache-Control, Surrogate-Control, Pragma, and Expires headers
+# are emitted once by backend/middleware/SecurityHeadersMiddleware.php to avoid
+# duplicate Apache + PHP response headers.
+

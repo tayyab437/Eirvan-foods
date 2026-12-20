@@ -1,7 +1,8 @@
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useStore } from '../context/StoreContext';
-import { LOCAL_FALLBACK_IMAGES, getCategoryFallbackImage, handleImageError } from '../utils/imageFallback';
+import { getCategoryFallbackImage } from '../utils/imageFallback';
+import { ResponsiveImage } from './ResponsiveImage';
 import { Gift, Heart, User, Sparkles, ArrowRight, ChevronLeft, CheckCircle2, ShoppingBag } from 'lucide-react';
 
 const GiftWizard: React.FC = () => {
@@ -67,9 +68,9 @@ const GiftWizard: React.FC = () => {
       case 1:
         return (
           <div className="space-y-6">
-            <h2 className="text-2xl font-serif font-bold text-[#0F354D] text-center">
+            <h3 className="text-2xl font-serif font-bold text-[#0F354D] text-center">
               What is the occasion?
-            </h2>
+            </h3>
             <div className="grid grid-cols-2 gap-4">
               {OCCASIONS.map((item) => (
                 <button
@@ -78,7 +79,7 @@ const GiftWizard: React.FC = () => {
                   onClick={() => handleSelect('occasion', item.id)}
                   className="p-6 bg-white border border-[#E3DBCD] rounded-2xl flex flex-col items-center gap-3 hover:border-[#0F354D] hover:bg-[#F1ECE2]/60 transition-all group cursor-pointer"
                 >
-                  <item.icon className="w-8 h-8 text-[#B5843A] group-hover:scale-105 transition-transform" />
+                  <item.icon className="w-8 h-8 text-[#8A6123] group-hover:scale-105 transition-transform" aria-hidden="true" />
                   <span className="text-sm font-bold text-[#15222E]">{item.label}</span>
                 </button>
               ))}
@@ -88,9 +89,9 @@ const GiftWizard: React.FC = () => {
       case 2:
         return (
           <div className="space-y-6">
-            <h2 className="text-2xl font-serif font-bold text-[#0F354D] text-center">
+            <h3 className="text-2xl font-serif font-bold text-[#0F354D] text-center">
               Who is it for?
-            </h2>
+            </h3>
             <div className="grid grid-cols-1 gap-3">
               {RECIPIENTS.map((item) => (
                 <button
@@ -100,7 +101,7 @@ const GiftWizard: React.FC = () => {
                   className="p-4 bg-white border border-[#E3DBCD] rounded-xl text-left font-bold text-[#15222E] hover:border-[#0F354D] hover:bg-[#F1ECE2]/60 transition-all flex justify-between items-center group cursor-pointer"
                 >
                   <span>{item.label}</span>
-                  <ArrowRight className="w-4 h-4 text-[#0F354D] opacity-60 group-hover:opacity-100 transition-all" />
+                  <ArrowRight className="w-4 h-4 text-[#0F354D] opacity-60 group-hover:opacity-100 transition-all" aria-hidden="true" />
                 </button>
               ))}
             </div>
@@ -109,9 +110,9 @@ const GiftWizard: React.FC = () => {
       case 3:
         return (
           <div className="space-y-6">
-            <h2 className="text-2xl font-serif font-bold text-[#0F354D] text-center">
+            <h3 className="text-2xl font-serif font-bold text-[#0F354D] text-center">
               Select your budget range
-            </h2>
+            </h3>
             <div className="grid grid-cols-1 gap-3">
               {BUDGETS.map((item) => (
                 <button
@@ -122,7 +123,7 @@ const GiftWizard: React.FC = () => {
                 >
                   <span>{item.label}</span>
                   <div className="w-5 h-5 rounded-md border border-[#E3DBCD] flex items-center justify-center group-hover:bg-[#0F354D] group-hover:border-[#0F354D] transition-colors">
-                    <ArrowRight className="w-3 h-3 text-white opacity-0 group-hover:opacity-100" />
+                    <ArrowRight className="w-3 h-3 text-white opacity-0 group-hover:opacity-100" aria-hidden="true" />
                   </div>
                 </button>
               ))}
@@ -134,12 +135,12 @@ const GiftWizard: React.FC = () => {
         return (
           <div className="space-y-6">
             <div className="text-center">
-              <div className="w-12 h-12 bg-[#478A33]/10 rounded-xl flex items-center justify-center mx-auto mb-3">
-                <CheckCircle2 className="w-6 h-6 text-[#478A33]" />
+              <div className="w-12 h-12 bg-[#366C26]/10 rounded-xl flex items-center justify-center mx-auto mb-3">
+                <CheckCircle2 className="w-6 h-6 text-[#366C26]" aria-hidden="true" />
               </div>
-              <h2 className="text-2xl font-serif font-bold text-[#0F354D]">
+              <h3 className="text-2xl font-serif font-bold text-[#0F354D]">
                 Here are our curated picks
-              </h2>
+              </h3>
               <p className="text-sm text-[#526372] mt-1">
                 Matched for {OCCASIONS.find((o) => o.id === selections.occasion)?.label || 'your occasion'}
               </p>
@@ -159,19 +160,24 @@ const GiftWizard: React.FC = () => {
                 {recommendations.map((p) => {
                   const firstVar = p.variants?.[0];
                   const price = firstVar ? firstVar.salePrice || firstVar.price : 0;
+                  const fallback = getCategoryFallbackImage(p.category);
                   return (
                     <div
                       key={p.id}
                       className="p-4 bg-white border border-[#E3DBCD] rounded-2xl flex items-center gap-4 shadow-xs"
                     >
-                      <img
-                        src={p.imageUrl || getCategoryFallbackImage(p.category)}
+                      <ResponsiveImage
+                        src={p.imageUrl || fallback}
+                        fallbackSrc={fallback}
                         alt={p.name}
-                        onError={(e) => handleImageError(e, getCategoryFallbackImage(p.category))}
-                        className="w-18 h-18 rounded-xl object-cover shrink-0 bg-[#F1ECE2]"
+                        width={72}
+                        height={72}
+                        sizes="72px"
+                        pictureClassName="w-18 h-18 rounded-xl overflow-hidden shrink-0 bg-[#F1ECE2] block"
+                        className="w-full h-full object-cover"
                       />
                       <div className="flex-1 min-w-0">
-                        <h3 className="font-serif font-bold text-[#15222E] truncate">{p.name}</h3>
+                        <h4 className="font-serif font-bold text-[#15222E] truncate">{p.name}</h4>
                         <p className="text-xs text-[#526372] line-clamp-1">{p.shortDescription}</p>
                         <div className="mt-1 font-bold text-[#0F354D] tabular-nums text-sm">
                           Rs. {price.toLocaleString()}
@@ -183,7 +189,7 @@ const GiftWizard: React.FC = () => {
                         className="p-3 bg-[#0F354D] text-white rounded-xl hover:bg-[#0A2536] transition-colors cursor-pointer shrink-0"
                         aria-label={`View ${p.name}`}
                       >
-                        <ShoppingBag className="w-4 h-4" />
+                        <ShoppingBag className="w-4 h-4" aria-hidden="true" />
                       </button>
                     </div>
                   );
@@ -210,12 +216,12 @@ const GiftWizard: React.FC = () => {
     <div className="max-w-xl mx-auto bg-[#FAF7F1] rounded-2xl border border-[#E3DBCD] overflow-hidden shadow-xl">
       <div className="bg-[#0F354D] p-6 text-center text-white relative">
         <div className="flex items-center justify-center gap-2 mb-1.5">
-          <Gift className="w-4 h-4 text-[#B5843A]" />
-          <span className="text-[10px] font-bold tracking-widest text-[#B5843A] uppercase">
+          <Gift className="w-4 h-4 text-[#D9AA62]" aria-hidden="true" />
+          <span className="text-[10px] font-bold tracking-widest text-[#D9AA62] uppercase">
             Gift Concierge
           </span>
         </div>
-        <h1 className="text-2xl font-serif font-semibold">Help Me Choose</h1>
+        <h2 className="text-2xl font-serif font-semibold">Help Me Choose</h2>
 
         {step > 1 && step < 4 && (
           <button
@@ -224,7 +230,7 @@ const GiftWizard: React.FC = () => {
             aria-label="Previous step"
             className="absolute left-5 top-1/2 -translate-y-1/2 p-2 rounded-lg bg-white/10 hover:bg-white/20 text-white transition-all cursor-pointer"
           >
-            <ChevronLeft className="w-4 h-4" />
+            <ChevronLeft className="w-4 h-4" aria-hidden="true" />
           </button>
         )}
       </div>

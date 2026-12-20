@@ -12,11 +12,14 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const rootDir = path.resolve(__dirname, '..');
 
 const { app, verifyAdminBearerToken, handleAuthSessionRequest } = await import('../server.ts');
+const { apiRequest, AuthTokenRetrievalError } = await import('../src/services/apiClient.ts');
 const {
   evaluateAdminDocument,
   classifyFirestoreAdminError,
   getAdminAuthDiagnosticMessage,
   isBackendUnmountedError,
+  resolveBackendSessionDiagnostic,
+  resolveBackendErrorDiagnostic,
 } = await import('../src/utils/adminAuth.ts');
 
 const firebaseConfig = JSON.parse(
@@ -323,7 +326,7 @@ test('9. Frontend adminAuth helpers distinguish Categories A, B, C, D, E cleanly
   );
 });
 
-test('10. firestore.rules narrows /admins/{uid} to owner-only get and preserves default-deny & existing rules', () => {
+test('10. firestore.rules narrows /admins/{uid} to owner-only get and enforces hardened production rules', () => {
   const rules = fs.readFileSync(path.join(rootDir, 'firestore.rules'), 'utf8');
 
   assert.match(rules, /match \/\{document=\*\*\} \{\s*allow read, write: if false;\s*\}/);
@@ -332,11 +335,24 @@ test('10. firestore.rules narrows /admins/{uid} to owner-only get and preserves 
     /match \/admins\/\{uid\} \{\s*allow get: if isSignedIn\(\) && request\.auth\.uid == uid;\s*allow list, create, update, delete: if false;\s*\}/
   );
 
-  // Ensure existing collections were preserved and rules were NOT replaced by DRAFT_firestore.rules
-  for (const coll of ['products', 'orders', 'reviews', 'coupons', 'settings', 'wholesale_inquiries', 'categories']) {
+  for (const coll of [
+    'products',
+    'orders',
+    'reviews',
+    'coupons',
+    'settings',
+    'public_settings',
+    'private_settings',
+    'shahi_boxes',
+    'shahi_ingredients',
+    'order_idempotency',
+    'wholesale_inquiries',
+    'categories',
+  ]) {
     assert.match(rules, new RegExp(`match /${coll}/`), `Missing collection rule: ${coll}`);
   }
   assert.doesNotMatch(rules, /STAGED PRODUCTION RULES/);
+  assert.ok(rules.includes("!('raastId' in bd)"));
 });
 
 test('11. PHP backend auth files enforce strict Bearer, verified email, named DB, strict boolean active, and role allowlist', () => {
@@ -360,3 +376,154 @@ test('11. PHP backend auth files enforce strict Bearer, verified email, named DB
   assert.match(authCtrl, /'status' => 503/);
   assert.match(authCtrl, /'authStatus' => 'unauthenticated'/);
 });
+
+test('12. apiRequest retries forced token refresh cleanly and throws AuthTokenRetrievalError without dropping auth', async () => {
+  // Case A: Initial getIdToken(false) fails -> single forced refresh succeeds
+  let refreshCalls = 0;
+  const authHeadersSeen = [];
+  const resA = await apiRequest('/api/orders', {
+    requireAuth: true,
+    authProvider: async () => ({
+      currentUser: {
+        async getIdToken(forceRefresh) {
+          refreshCalls += 1;
+          if (!forceRefresh) throw new Error('Cached token expired');
+          return 'fresh-token-1';
+        },
+      },
+    }),
+    fetchImpl: async (_url, init) => {
+      authHeadersSeen.push(init.headers.Authorization || null);
+      return new Response(JSON.stringify({ success: true, orders: [] }), {
+        status: 200,
+        headers: { 'content-type': 'application/json' },
+      });
+    },
+  });
+  assert.equal(resA.success, true);
+  assert.equal(refreshCalls, 2);
+  assert.deepEqual(authHeadersSeen, ['Bearer fresh-token-1']);
+
+  // Case B: Server returns 401 on stale token -> single forced refresh returns new token and retries once
+  const seenB = [];
+  let tokenCall = 0;
+  const resB = await apiRequest('/api/orders', {
+    requireAuth: true,
+    authProvider: async () => ({
+      currentUser: {
+        async getIdToken(forceRefresh) {
+          tokenCall += 1;
+          return forceRefresh ? 'rotated-token-2' : 'stale-token-1';
+        },
+      },
+    }),
+    fetchImpl: async (_url, init) => {
+      seenB.push(init.headers.Authorization || null);
+      if (seenB.length === 1) {
+        return new Response(
+          JSON.stringify({ success: false, authStatus: 'invalid_token', error: 'Expired' }),
+          { status: 401, headers: { 'content-type': 'application/json' } }
+        );
+      }
+      return new Response(JSON.stringify({ success: true, orders: [{ id: 'ord-1' }] }), {
+        status: 200,
+        headers: { 'content-type': 'application/json' },
+      });
+    },
+  });
+  assert.equal(resB.orders.length, 1);
+  assert.equal(tokenCall, 2);
+  assert.deepEqual(seenB, ['Bearer stale-token-1', 'Bearer rotated-token-2']);
+
+  // Case C: Signed-in user token retrieval fails completely under optionalAuth -> throws AuthTokenRetrievalError and NEVER calls fetch unauthenticated
+  let fetchAttempted = false;
+  await assert.rejects(
+    () =>
+      apiRequest('/api/auth/session', {
+        optionalAuth: true,
+        authProvider: async () => ({
+          currentUser: {
+            async getIdToken() {
+              throw new Error('Token refresh offline');
+            },
+          },
+        }),
+        fetchImpl: async () => {
+          fetchAttempted = true;
+          return new Response('{}', { status: 200 });
+        },
+      }),
+    (err) => err instanceof AuthTokenRetrievalError && err.status === 401 && err.data?.authStatus === 'invalid_token'
+  );
+  assert.equal(fetchAttempted, false);
+
+  // Case D: Unauthenticated anonymous optionalAuth still calls /api/auth/session without Bearer
+  const seenAnon = [];
+  const anonRes = await apiRequest('/api/auth/session', {
+    optionalAuth: true,
+    authProvider: async () => ({ currentUser: null }),
+    fetchImpl: async (_url, init) => {
+      seenAnon.push(init.headers.Authorization || null);
+      return new Response(
+        JSON.stringify({ success: true, authenticated: false, isAdmin: false, authStatus: 'unauthenticated' }),
+        { status: 200, headers: { 'content-type': 'application/json' } }
+      );
+    },
+  });
+  assert.equal(anonRes.authenticated, false);
+  assert.deepEqual(seenAnon, [null]);
+});
+
+test('13. Backend invalid_token/401/5xx responses never bypass to Firestore fallback', () => {
+  // authenticated: false with invalid_token stays invalid_token (never downgraded to backend_error)
+  const sessionInvalid = resolveBackendSessionDiagnostic({
+    authenticated: false,
+    isAdmin: false,
+    authStatus: 'invalid_token',
+  });
+  assert.equal(sessionInvalid.isAdmin, false);
+  assert.equal(sessionInvalid.diagnostic.status, 'invalid_token');
+
+  // authenticated: false with missing header while client user signed in -> invalid_token (not backend_error)
+  const sessionDroppedHeader = resolveBackendSessionDiagnostic({
+    authenticated: false,
+    isAdmin: false,
+    authStatus: 'unauthenticated',
+  });
+  assert.equal(sessionDroppedHeader.isAdmin, false);
+  assert.equal(sessionDroppedHeader.diagnostic.status, 'invalid_token');
+
+  // AuthTokenRetrievalError / HTTP 401 / HTTP 500 -> never enter Firestore fallback
+  const errToken = resolveBackendErrorDiagnostic(new AuthTokenRetrievalError());
+  assert.equal(errToken.shouldFallbackToFirestore, false);
+  assert.equal(errToken.diagnostic?.status, 'invalid_token');
+
+  const err401 = resolveBackendErrorDiagnostic(
+    Object.assign(new Error('Invalid token'), { status: 401, data: { authStatus: 'invalid_token' } })
+  );
+  assert.equal(err401.shouldFallbackToFirestore, false);
+  assert.equal(err401.diagnostic?.status, 'invalid_token');
+
+  const err500 = resolveBackendErrorDiagnostic(Object.assign(new Error('Server error'), { status: 500 }));
+  assert.equal(err500.shouldFallbackToFirestore, false);
+  assert.equal(err500.diagnostic?.status, 'backend_error');
+
+  // Only true unmounted preview backend errors (404 / 501 / HTML) allow Firestore fallback
+  assert.equal(resolveBackendErrorDiagnostic(Object.assign(new Error('Not found'), { status: 404 })).shouldFallbackToFirestore, true);
+  assert.equal(resolveBackendErrorDiagnostic(Object.assign(new Error('Not mounted'), { status: 501 })).shouldFallbackToFirestore, true);
+});
+
+test('14. StoreContext keeps auth subscription decoupled from route navigation and surfaces redirect errors', () => {
+  const storeCtx = fs.readFileSync(path.join(rootDir, 'src/context/StoreContext.tsx'), 'utf8');
+  const adminGate = fs.readFileSync(path.join(rootDir, 'src/components/admin/AdminAuthGate.tsx'), 'utf8');
+  const adminDash = fs.readFileSync(path.join(rootDir, 'src/components/AdminDashboard.tsx'), 'utf8');
+
+  // Subscription effect depends only on [authRequested, verifyAdminSessionForUser], never location.pathname or isAiStudioOpen
+  assert.match(storeCtx, /\},\s*\[authRequested,\s*verifyAdminSessionForUser\]\);/);
+  // Redirect errors are caught explicitly rather than swallowed with .catch(() => null)
+  assert.equal(storeCtx.includes('getRedirectResult(auth).catch(() => null)'), false);
+  assert.ok(storeCtx.includes('redirectErrorMessage'));
+  assert.ok(adminDash.includes('adminAuthMessage={adminAuthDiagnostic.message}'));
+  assert.ok(adminGate.includes('adminAuthMessage'));
+});
+
